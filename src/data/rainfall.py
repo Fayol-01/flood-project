@@ -157,6 +157,7 @@ def export_lisflood_uniform_ascii(
     n_entries = len(times_sec)
 
     with open(output_path, "w", encoding="utf-8") as f:
+        f.write("# rainfall rate mm/hr vs time seconds\n")
         f.write(f"{n_entries}\tseconds\n")
         for t, r in zip(times_sec, rates_mm_hr):
             f.write(f"{r:.4f}\t{t:.1f}\n")

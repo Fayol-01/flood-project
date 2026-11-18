@@ -1,0 +1,32 @@
+# Vehicle flood passability thresholds (in meters)
+# Based on axle height, air intake level, and emergency vehicle wading capabilities
+
+sedan:
+  max_passable_depth_m: 0.20
+  warning_depth_m: 0.12
+  speed_reduction_factor: 0.50
+  description: "Standard passenger car, low clearance"
+
+suv:
+  max_passable_depth_m: 0.35
+  warning_depth_m: 0.22
+  speed_reduction_factor: 0.65
+  description: "High-clearance passenger vehicle"
+
+truck:
+  max_passable_depth_m: 0.50
+  warning_depth_m: 0.35
+  speed_reduction_factor: 0.75
+  description: "Heavy transport / commercial truck"
+
+emergency:
+  max_passable_depth_m: 0.45
+  warning_depth_m: 0.30
+  speed_reduction_factor: 0.70
+  description: "Ambulance and fire rescue apparatus"
+
+autorickshaw:
+  max_passable_depth_m: 0.18
+  warning_depth_m: 0.10
+  speed_reduction_factor: 0.40
+  description: "Three-wheeler light urban transit"

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urban Flood AI Digital Twin | Thiruvananthapuram</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; }
+    
+    #sidebar {
+      width: 420px;
+      height: 100vh;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      padding: 20px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 4px 0 16px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    #map { flex: 1; height: 100vh; background: #0b0f19; }
+
+    h1 { font-size: 1.25rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+    .badge { background: #0369a1; color: #e0f2fe; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; text-transform: uppercase; }
+    .subtitle { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-title { font-size: 0.85rem; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; align-items: center; }
+
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-box { background: #1e293b; border-radius: 8px; padding: 10px; text-align: center; border: 1px solid #334155; }
+    .stat-val { font-size: 1.25rem; font-weight: 700; color: #38bdf8; }
+    .stat-lbl { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+
+    label { font-size: 0.8rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+    select, button, input[type="range"] {
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+    select:focus, button:focus { border-color: #38bdf8; }
+
+    .btn-primary { background: #0284c7; border: none; font-weight: 600; transition: all 0.2s; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-secondary { background: #334155; border: none; font-weight: 600; transition: all 0.2s; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-active { background: #10b981 !important; color: #fff; }
+
+    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    /* Custom Leaflet overrides */
+    .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; }
+    .leaflet-popup-tip { background: #1e293b; }
+    
+    .pulse-dot {
+      width: 14px;
+      height: 14px;
+      background: #ef4444;
+      border-radius: 50%;
+      box-shadow: 0 0 0 rgba(239, 68, 68, 0.7);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sidebar">
+    <div>
+      <h1>FloodAI Twin <span class="badge">Deep Ensemble</span></h1>
+      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km² · 30m grid) · Physics-AI Surrogate + Network Routing</p>
+    </div>
+
+    <!-- Live Telemetry Card -->
+    <div class="card">
+      <div class="card-title">Forecast Telemetry <span id="status-tag" style="color: #10b981;">Online</span></div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-peak">0.82 m</div>
+          <div class="stat-lbl">Peak Flood Depth</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-area">142 ha</div>
+          <div class="stat-lbl">Inundated Area</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-roads">12%</div>
+          <div class="stat-lbl">Impassable Roads</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-isolated">3 / 85</div>
+          <div class="stat-lbl">Isolated Facilities</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Time Slider Card -->
+    <div class="card">
+      <div class="card-title">
+        Simulation Time Step
+        <span id="time-display" style="color:#38bdf8; font-weight:700;">T+3 hours</span>
+      </div>
+      <input type="range" id="time-slider" min="0" max="5" value="3" step="1">
+      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:#64748b;">
+        <span>T+0h (Onset)</span>
+        <span>T+2h</span>
+        <span>T+3h (Peak)</span>
+        <span>T+5h (Recession)</span>
+      </div>
+    </div>
+
+    <!-- Vehicle Class Selector -->
+    <div class="card">
+      <div class="card-title">Vehicle Clearance & Passability</div>
+      <select id="vehicle-select">
+        <option value="emergency" selected>Ambulance & Fire Rescue (45 cm)</option>
+        <option value="sedan">Passenger Sedan (20 cm)</option>
+        <option value="suv">High-Clearance SUV (35 cm)</option>
+        <option value="truck">Heavy Commercial Truck (50 cm)</option>
+        <option value="autorickshaw">Urban Auto-rickshaw (18 cm)</option>
+      </select>
+    </div>
+
+    <!-- Emergency Routing Tool -->
+    <div class="card">
+      <div class="card-title">Flood-Aware Emergency Route</div>
+      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe Dijkstra routing avoiding submerged roads.</p>
+      <button id="btn-route-tool" class="btn-primary">Enable Click-to-Route</button>
+      <div id="route-info" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
+        <div><strong>Travel Time:</strong> <span id="route-time">--</span></div>
+        <div><strong>Corridor Distance:</strong> <span id="route-dist">--</span></div>
+        <div style="color:#10b981; font-weight:600; margin-top:2px;">Safe Dijkstra Path Active</div>
+      </div>
+    </div>
+
+    <!-- Planning Sandbox -->
+    <div class="card">
+      <div class="card-title">Planning Sandbox (What-If)</div>
+      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate delta reduction impact.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-plan-drain" class="btn-secondary">Excavate Retention Pond (-2.0m)</button>
+        <button id="btn-plan-barrier" class="btn-secondary">Construct Perimeter Flood Wall (+1.5m)</button>
+      </div>
+      <div id="plan-diff-card" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
+        <div><strong>Area Spared:</strong> <span id="diff-area">--</span> ha</div>
+        <div><strong>Flood Reduction:</strong> <span id="diff-pct">--</span>%</div>
+        <div><strong>Max Depth Saved:</strong> <span id="diff-depth">--</span> m</div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="card">
+      <div class="card-title">Map Legend</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable & Low Risk Road</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded (Water Depth 10-30cm)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by Floods)</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Initialize map centered at Thiruvananthapuram Central Catchment
+    const map = L.map('map', { zoomControl: false }).setView([8.505, 76.950], 14);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // CartoDB Dark Matter basemap tiles
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+
+    let roadLayer = L.geoJSON(null).addTo(map);
+    let facilityLayer = L.geoJSON(null).addTo(map);
+    let routeLayer = L.geoJSON(null).addTo(map);
+    let isochroneLayer = L.geoJSON(null).addTo(map);
+
+    let routeClickMode = false;
+    let routePoints = [];
+
+    // Color roads by passability and danger score
+    function styleRoad(feature) {
+      const vClass = document.getElementById('vehicle-select').value;
+      const passable = feature.properties[`passable_${vClass}`];
+      const danger = feature.properties.danger_score || 0;
+
+      let color = '#10b981';
+      let weight = 2.0;
+
+      if (!passable) {
+        color = '#ef4444';
+        weight = 3.5;
+      } else if (danger > 0.3) {
+        color = '#f59e0b';
+        weight = 2.8;
+      }
+
+      return { color: color, weight: weight, opacity: 0.85 };
+    }
+
+    async function loadRoadRisk() {
+      const step = document.getElementById('time-slider').value;
+      const vClass = document.getElementById('vehicle-select').value;
+      try {
+        const res = await fetch(`/api/risk/${step}?vehicle_class=${vClass}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        roadLayer.clearLayers();
+        roadLayer.addData(data);
+        roadLayer.setStyle(styleRoad);
+
+        // Bind popups
+        roadLayer.eachLayer(layer => {
+          const p = layer.feature.properties;
+          layer.bindPopup(`
+            <strong>${p.name || p.highway || 'Road Segment'}</strong><br/>
+            Max Depth: ${(p.max_depth || 0).toFixed(2)} m<br/>
+            Danger Score: ${(p.danger_score || 0).toFixed(2)}<br/>
+            Passable (${vClass}): <strong>${p[`passable_${vClass}`] ? 'YES' : 'NO (Blocked)'}</strong>
+          `);
+        });
+
+        // Update road stat
+        const total = data.features.length;
+        const impassable = data.features.filter(f => !f.properties[`passable_${vClass}`]).length;
+        document.getElementById('stat-roads').innerText = `${Math.round((impassable / Math.max(1, total)) * 100)}%`;
+      } catch (e) {
+        console.error("Road risk fetch failed:", e);
+      }
+    }
+
+    async function loadFacilities() {
+      const step = document.getElementById('time-slider').value;
+      const vClass = document.getElementById('vehicle-select').value;
+      try {
+        const res = await fetch(`/api/isolation/${step}?vehicle_class=${vClass}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        facilityLayer.clearLayers();
+
+        let isolatedCount = 0;
+        data.features.forEach(f => {
+          const p = f.properties;
+          const coords = f.geometry.coordinates;
+          const isIso = p.is_isolated;
+          if (isIso) isolatedCount++;
+
+          const marker = L.circleMarker([coords[1], coords[0]], {
+            radius: isIso ? 8 : 6,
+            fillColor: isIso ? '#ef4444' : '#06b6d4',
+            color: '#ffffff',
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.9
+          });
+
+          marker.bindPopup(`
+            <strong>${p.name || 'Emergency Facility'}</strong><br/>
+            Amenity: ${p.amenity || 'Facility'}<br/>
+            Access Status: <strong style="color:${isIso ? '#ef4444' : '#10b981'}">${isIso ? 'CUT OFF / ISOLATED' : 'Accessible'}</strong><br/>
+            Access Time: ${isIso ? 'Infinity (Blocked)' : Math.round(p.access_time_sec / 60) + ' min'}
+          `);
+          facilityLayer.addLayer(marker);
+        });
+
+        document.getElementById('stat-isolated').innerText = `${isolatedCount} / ${data.features.length}`;
+      } catch (e) {
+        console.error("Facility fetch failed:", e);
+      }
+    }
+
+    async function loadIsochrones() {
+      try {
+        const res = await fetch(`/api/isochrone?cutoffs=300,600,900`);
+        if (!res.ok) return;
+        const data = await res.json();
+        isochroneLayer.clearLayers();
+        isochroneLayer.addData(data);
+        isochroneLayer.setStyle(f => ({
+          color: f.properties.cutoff_sec === 300 ? '#10b981' : (f.properties.cutoff_sec === 600 ? '#38bdf8' : '#818cf8'),
+          weight: 2,
+          dashArray: '4, 4',
+          fillOpacity: 0.08
+        }));
+      } catch (e) {
+        console.error("Isochrone fetch failed:", e);
+      }
+    }
+
+    // Refresh everything when time slider moves
+    document.getElementById('time-slider').addEventListener('input', e => {
+      document.getElementById('time-display').innerText = `T+${e.target.value} hours`;
+      loadRoadRisk();
+      loadFacilities();
+    });
+
+    document.getElementById('vehicle-select').addEventListener('change', () => {
+      loadRoadRisk();
+      loadFacilities();
+    });
+
+    // Click to route interaction
+    const routeBtn = document.getElementById('btn-route-tool');
+    routeBtn.addEventListener('click', () => {
+      routeClickMode = !routeClickMode;
+      routePoints = [];
+      routeLayer.clearLayers();
+      if (routeClickMode) {
+        routeBtn.classList.add('btn-active');
+        routeBtn.innerText = 'Click Map: Pick Origin';
+      } else {
+        routeBtn.classList.remove('btn-active');
+        routeBtn.innerText = 'Enable Click-to-Route';
+        document.getElementById('route-info').style.display = 'none';
+      }
+    });
+
+    map.on('click', async e => {
+      if (!routeClickMode) return;
+      const pt = [e.latlng.lng, e.latlng.lat];
+      routePoints.push(pt);
+
+      if (routePoints.length === 1) {
+        routeBtn.innerText = 'Click Map: Pick Destination';
+        L.circleMarker(e.latlng, { radius: 6, color: '#38bdf8' }).addTo(routeLayer);
+      } else if (routePoints.length === 2) {
+        routeBtn.innerText = 'Computing Safe Route...';
+        L.circleMarker(e.latlng, { radius: 6, color: '#10b981' }).addTo(routeLayer);
+
+        const vClass = document.getElementById('vehicle-select').value;
+        const step = document.getElementById('time-slider').value;
+
+        try {
+          const resp = await fetch('/api/route', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              origin: routePoints[0],
+              destination: routePoints[1],
+              vehicle_class: vClass,
+              time_step: parseInt(step)
+            })
+          });
+
+          if (!resp.ok) {
+            alert("No passable route found: surrounding road segments are deeply submerged!");
+            routeBtn.innerText = 'Pick Origin';
+            routePoints = [];
+            return;
+          }
+
+          const rData = await resp.json();
+          L.geoJSON(rData.geometry, {
+            style: { color: '#00f0ff', weight: 5, opacity: 0.95 }
+          }).addTo(routeLayer);
+
+          document.getElementById('route-time').innerText = `${rData.travel_time_min} mins`;
+          document.getElementById('route-dist').innerText = `${(rData.distance_m / 1000).toFixed(2)} km`;
+          document.getElementById('route-info').style.display = 'block';
+          routeBtn.innerText = 'Click to Pick New Route';
+          routePoints = [];
+        } catch (err) {
+          alert("Routing error: " + err);
+          routeBtn.innerText = 'Pick Origin';
+          routePoints = [];
+        }
+      }
+    });
+
+    // Planning sandbox buttons
+    document.getElementById('btn-plan-drain').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-plan-drain');
+      btn.innerText = 'Evaluating Rollout...';
+      try {
+        const resp = await fetch('/api/planning/edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            intervention_type: 'drain',
+            bounds: [76.940, 8.495, 76.955, 8.510],
+            magnitude_m: 2.0
+          })
+        });
+        const d = await resp.json();
+        document.getElementById('diff-area').innerText = d.spared_area_ha;
+        document.getElementById('diff-pct').innerText = d.percent_area_reduction;
+        document.getElementById('diff-depth').innerText = d.max_reduction_m;
+        document.getElementById('plan-diff-card').style.display = 'block';
+      } finally {
+        btn.innerText = 'Excavate Retention Pond (-2.0m)';
+      }
+    });
+
+    document.getElementById('btn-plan-barrier').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-plan-barrier');
+      btn.innerText = 'Evaluating Rollout...';
+      try {
+        const resp = await fetch('/api/planning/edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            intervention_type: 'barrier',
+            line: [[76.935, 8.490], [76.945, 8.515]],
+            magnitude_m: 1.5
+          })
+        });
+        const d = await resp.json();
+        document.getElementById('diff-area').innerText = d.spared_area_ha;
+        document.getElementById('diff-pct').innerText = d.percent_area_reduction;
+        document.getElementById('diff-depth').innerText = d.max_reduction_m;
+        document.getElementById('plan-diff-card').style.display = 'block';
+      } finally {
+        btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)';
+      }
+    });
+
+    // Initial load
+    loadRoadRisk();
+    loadFacilities();
+    loadIsochrones();
+  </script>
+</body>
+</html>
