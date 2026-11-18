@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,9 +12,21 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; }
-    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+    }
+
     #sidebar {
       width: 420px;
       height: 100vh;
@@ -22,19 +35,60 @@
       padding: 18px;
       overflow-y: auto;
       z-index: 1000;
-      box-shadow: 4px 0 16px rgba(0,0,0,0.4);
+      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4);
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
 
-    #view-container { flex: 1; height: 100vh; position: relative; background: #0b0f19; }
-    #map { width: 100%; height: 100%; position: absolute; top:0; left:0; }
-    #three-container { width: 100%; height: 100%; position: absolute; top:0; left:0; display: none; }
+    #view-container {
+      flex: 1;
+      height: 100vh;
+      position: relative;
+      background: #0b0f19;
+    }
 
-    h1 { font-size: 1.25rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
-    .badge { background: #0369a1; color: #e0f2fe; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; text-transform: uppercase; }
-    .subtitle { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
+    #map {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #three-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: none;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      background: #0369a1;
+      color: #e0f2fe;
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
 
     .card {
       background: #0f172a;
@@ -45,15 +99,56 @@
       flex-direction: column;
       gap: 10px;
     }
-    .card-title { font-size: 0.85rem; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; align-items: center; }
 
-    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat-box { background: #1e293b; border-radius: 8px; padding: 10px; text-align: center; border: 1px solid #334155; }
-    .stat-val { font-size: 1.25rem; font-weight: 700; color: #38bdf8; }
-    .stat-lbl { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
 
-    label { font-size: 0.8rem; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-    select, button, input[type="range"] {
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      border: 1px solid #334155;
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .stat-lbl {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    select,
+    button,
+    input[type="range"] {
       width: 100%;
       background: #1e293b;
       border: 1px solid #475569;
@@ -64,16 +159,52 @@
       outline: none;
       cursor: pointer;
     }
-    select:focus, button:focus { border-color: #38bdf8; }
 
-    .btn-primary { background: #0284c7; border: none; font-weight: 600; transition: all 0.2s; }
-    .btn-primary:hover { background: #0369a1; }
-    .btn-secondary { background: #334155; border: none; font-weight: 600; transition: all 0.2s; }
-    .btn-secondary:hover { background: #475569; }
-    .btn-active { background: #10b981 !important; color: #fff; }
+    select:focus,
+    button:focus {
+      border-color: #38bdf8;
+    }
 
-    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; }
-    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+    .btn-primary {
+      background: #0284c7;
+      border: none;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      border: none;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: #475569;
+    }
+
+    .btn-active {
+      background: #10b981 !important;
+      color: #fff;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
 
     /* 3D overlay HUD */
     #hud-3d {
@@ -92,35 +223,54 @@
       gap: 10px;
       z-index: 1000;
       width: 250px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    #hud-3d .hud-title { font-weight: 700; color: #38bdf8; font-size: 0.85rem; text-transform: uppercase; }
+
+    #hud-3d .hud-title {
+      font-weight: 700;
+      color: #38bdf8;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+    }
 
     /* Custom Leaflet overrides */
-    .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; }
-    .leaflet-popup-tip { background: #1e293b; }
+    .leaflet-popup-content-wrapper {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+    }
+
+    .leaflet-popup-tip {
+      background: #1e293b;
+    }
   </style>
 </head>
+
 <body>
 
   <div id="sidebar">
     <div>
       <h1>FloodAI Twin <span class="badge">Deep Ensemble</span></h1>
-      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km² · 30m grid) · Physics-AI Surrogate + Network Routing</p>
+      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km² · 30m grid) · Physics-AI Surrogate + Network
+        Routing</p>
     </div>
 
     <!-- Mode Switcher: 2D GIS Map vs 3D Digital Twin -->
     <div style="display:flex; gap:6px; background:#0f172a; padding:4px; border-radius:8px; border:1px solid #334155;">
       <button id="btn-mode-2d" class="btn-primary" style="flex:1; padding:7px; font-size:0.8rem;">2D GIS Map</button>
-      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital Twin</button>
+      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital
+        Twin</button>
     </div>
 
     <!-- Operational Mode: Real-Time Prediction vs Scenario Simulation -->
     <div class="card">
       <div class="card-title">Operational Intelligence Mode</div>
       <div style="display:flex; gap:6px;">
-        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">🛰️ Real-Time Forecast</button>
-        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">⚙️ Flood Simulation</button>
+        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">🛰️ Real-Time
+          Forecast</button>
+        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">⚙️ Flood
+          Simulation</button>
       </div>
 
       <!-- Real-Time Nowcast Panel -->
@@ -128,11 +278,14 @@
         <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">
           Live automated meteorological sync from Open-Meteo for Thiruvananthapuram (8.50°N, 76.95°E).
         </p>
-        <div style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
+        <div
+          style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
           <div><strong>Feed:</strong> Open-Meteo Satellite/NWP</div>
-          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span></div>
+          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span>
+          </div>
         </div>
-        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">⚡ Fetch Live Weather & Predict</button>
+        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">⚡ Fetch Live Weather &
+          Predict</button>
       </div>
 
       <!-- Scenario Simulation Panel -->
@@ -197,20 +350,28 @@
 
     <!-- 3D View Specific Controls (Hidden in 2D) -->
     <div class="card" id="card-3d-controls" style="display:none;">
-      <div class="card-title">3D Visualization Settings</div>
+      <div class="card-title">3D Digital Twin Visualizer</div>
+
+      <label>3D Surface Texture Style:</label>
+      <div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button id="btn-tex-sat" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🛰️ Aerial Sat</button>
+        <button id="btn-tex-streets" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🗺️ Streets</button>
+        <button id="btn-tex-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⛰️ Topo</button>
+      </div>
+
       <label>
-        Vertical Exaggeration
-        <span id="exag-val" style="color:#38bdf8;">2.5x</span>
+        Vertical Terrain Exaggeration
+        <span id="exag-val" style="color:#38bdf8;">0.5x (Realistic)</span>
       </label>
-      <input type="range" id="exag-slider" min="1.0" max="6.0" value="2.5" step="0.5">
+      <input type="range" id="exag-slider" min="0.1" max="2.5" value="0.5" step="0.1">
 
       <label style="margin-top:4px;">
-        Water Opacity
+        Flood Water Transparency
         <span id="water-opac-val" style="color:#38bdf8;">75%</span>
       </label>
       <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.75" step="0.05">
 
-      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:6px;">Reset 3D Camera</button>
+      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:6px;">Reset 3D Overview Camera</button>
     </div>
 
     <!-- Vehicle Class Selector (2D Mode) -->
@@ -228,9 +389,11 @@
     <!-- Emergency Routing Tool (2D Mode) -->
     <div class="card" id="card-routing-tool">
       <div class="card-title">Flood-Aware Emergency Route</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe Dijkstra routing avoiding submerged roads.</p>
+      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe
+        Dijkstra routing avoiding submerged roads.</p>
       <button id="btn-route-tool" class="btn-primary">Enable Click-to-Route</button>
-      <div id="route-info" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
+      <div id="route-info"
+        style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
         <div><strong>Travel Time:</strong> <span id="route-time">--</span></div>
         <div><strong>Corridor Distance:</strong> <span id="route-dist">--</span></div>
         <div style="color:#10b981; font-weight:600; margin-top:2px;">Safe Dijkstra Path Active</div>
@@ -240,12 +403,14 @@
     <!-- Planning Sandbox -->
     <div class="card">
       <div class="card-title">Planning Sandbox (What-If)</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate delta reduction impact.</p>
+      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate
+        delta reduction impact.</p>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button id="btn-plan-drain" class="btn-secondary">Excavate Retention Pond (-2.0m)</button>
         <button id="btn-plan-barrier" class="btn-secondary">Construct Perimeter Flood Wall (+1.5m)</button>
       </div>
-      <div id="plan-diff-card" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
+      <div id="plan-diff-card"
+        style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
         <div><strong>Area Spared:</strong> <span id="diff-area">--</span> ha</div>
         <div><strong>Flood Reduction:</strong> <span id="diff-pct">--</span>%</div>
         <div><strong>Max Depth Saved:</strong> <span id="diff-depth">--</span> m</div>
@@ -256,12 +421,25 @@
     <div class="card">
       <div class="card-title">Map & 3D Legend</div>
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <div class="legend-row"><div class="legend-dot" style="background:#0284c7;"></div>Flood Water Surface (3D Volume)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable Road / Low Ground</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded Road (10-30cm)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by Floods)</div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#0284c7;"></div>Flood Water Surface (3D Volume)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#10b981;"></div>Passable Road / Low Ground
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded Road (10-30cm)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by
+          Floods)
+        </div>
       </div>
     </div>
   </div>
@@ -436,6 +614,7 @@
     let is3DInitialized = false;
     let isPlayingSimulation = false;
     let simInterval = null;
+    let satTexture = null, streetsTexture = null, activeTextureMode = 'sat';
 
     async function init3DDigitalTwin(forceRefresh = false) {
       if (is3DInitialized && !forceRefresh) return;
@@ -465,35 +644,43 @@
       // Three.js Scene Setup
       threeScene = new THREE.Scene();
       threeScene.background = new THREE.Color(0x0b132b);
-      threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0012);
+      threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0008);
 
       const aspect = container.clientWidth / container.clientHeight;
       threeCamera = new THREE.PerspectiveCamera(45, aspect, 1, 3000);
-      threeCamera.position.set(0, 320, 420);
+      threeCamera.position.set(0, 260, 340);
 
-      threeRenderer = new THREE.WebGLRenderer({ antialias: true });
+      threeRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       threeRenderer.setSize(container.clientWidth, container.clientHeight);
-      threeRenderer.setPixelRatio(window.devicePixelRatio);
+      threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       threeRenderer.shadowMap.enabled = true;
+      threeRenderer.outputEncoding = THREE.sRGBEncoding;
       container.appendChild(threeRenderer.domElement);
 
       threeControls = new THREE.OrbitControls(threeCamera, threeRenderer.domElement);
       threeControls.enableDamping = true;
       threeControls.dampingFactor = 0.05;
       threeControls.maxPolarAngle = Math.PI / 2.05; // Prevent dipping beneath ground
-      threeControls.target.set(0, 20, 0);
+      threeControls.target.set(0, 10, 0);
 
-      // Lighting
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      // Lighting - Optimized for photorealistic satellite terrain
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
       threeScene.add(ambientLight);
 
-      const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x1e293b, 0.4);
+      const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.5);
       threeScene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
-      dirLight.position.set(200, 400, 250);
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight.position.set(220, 450, 260);
       dirLight.castShadow = true;
       threeScene.add(dirLight);
+
+      // Texture Loader for Satellite & Streets
+      const texLoader = new THREE.TextureLoader();
+      satTexture = texLoader.load('/static/satellite_texture.png');
+      satTexture.encoding = THREE.sRGBEncoding;
+      streetsTexture = texLoader.load('/static/streets_texture.png');
+      streetsTexture.encoding = THREE.sRGBEncoding;
 
       // Terrain Mesh Construction
       const meshSize = 500;
@@ -511,15 +698,15 @@
           const e = elev[r][c];
           tPositions[idx + 1] = e * exag; // Y is height
 
-          // Topographic color gradient: lush lowland -> urban terrain -> hill rock
+          // Topographic color gradient fallback
           const ratio = Math.min(1.0, e / maxRelElev);
           let cr, cg, cb;
           if (ratio < 0.25) {
-            cr = 0.15 + ratio * 0.1; cg = 0.35 + ratio * 0.2; cb = 0.2; // Coastal green/sand
+            cr = 0.15 + ratio * 0.1; cg = 0.35 + ratio * 0.2; cb = 0.2;
           } else if (ratio < 0.65) {
-            cr = 0.25 + ratio * 0.3; cg = 0.30 + ratio * 0.2; cb = 0.25; // Urban midlands
+            cr = 0.25 + ratio * 0.3; cg = 0.30 + ratio * 0.2; cb = 0.25;
           } else {
-            cr = 0.45 + ratio * 0.3; cg = 0.40 + ratio * 0.25; cb = 0.35; // Hill ridges
+            cr = 0.45 + ratio * 0.3; cg = 0.40 + ratio * 0.25; cb = 0.35;
           }
           tColors[idx] = cr;
           tColors[idx + 1] = cg;
@@ -531,9 +718,9 @@
       terrainGeo.computeVertexNormals();
 
       const terrainMat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.85,
-        metalness: 0.1,
+        map: satTexture,
+        roughness: 0.8,
+        metalness: 0.05,
         flatShading: false,
       });
       terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
@@ -546,8 +733,8 @@
 
       const waterMat = new THREE.MeshStandardMaterial({
         color: 0x0284c7,
-        roughness: 0.08,
-        metalness: 0.85,
+        roughness: 0.1,
+        metalness: 0.4,
         transparent: true,
         opacity: parseFloat(document.getElementById('water-opac-slider').value),
       });
@@ -649,10 +836,10 @@
 
           if (d >= 0.03) {
             // Water surface sits at bed elevation + water depth
-            wPositions[idx + 1] = (e + d) * exag + 0.3;
+            wPositions[idx + 1] = (e + d) * exag + 0.35;
           } else {
             // Sink water surface below ground in dry areas
-            wPositions[idx + 1] = (e * exag) - 2.0;
+            wPositions[idx + 1] = (e * exag) - 5.0;
           }
         }
       }
@@ -764,6 +951,35 @@
       }
     });
 
+    // 3D Texture Style Switcher
+    function setTextureMode(mode) {
+      activeTextureMode = mode;
+      const btnSat = document.getElementById('btn-tex-sat');
+      const btnStreets = document.getElementById('btn-tex-streets');
+      const btnTopo = document.getElementById('btn-tex-topo');
+
+      btnSat.className = mode === 'sat' ? 'btn-primary' : 'btn-secondary';
+      btnStreets.className = mode === 'streets' ? 'btn-primary' : 'btn-secondary';
+      btnTopo.className = mode === 'topo' ? 'btn-primary' : 'btn-secondary';
+
+      if (!terrainMesh) return;
+      if (mode === 'sat') {
+        terrainMesh.material.map = satTexture;
+        terrainMesh.material.vertexColors = false;
+      } else if (mode === 'streets') {
+        terrainMesh.material.map = streetsTexture;
+        terrainMesh.material.vertexColors = false;
+      } else {
+        terrainMesh.material.map = null;
+        terrainMesh.material.vertexColors = true;
+      }
+      terrainMesh.material.needsUpdate = true;
+    }
+
+    document.getElementById('btn-tex-sat').addEventListener('click', () => setTextureMode('sat'));
+    document.getElementById('btn-tex-streets').addEventListener('click', () => setTextureMode('streets'));
+    document.getElementById('btn-tex-topo').addEventListener('click', () => setTextureMode('topo'));
+
     // Exaggeration Slider
     document.getElementById('exag-slider').addEventListener('input', e => {
       document.getElementById('exag-val').innerText = `${e.target.value}x`;
@@ -780,8 +996,8 @@
     // Reset Camera
     document.getElementById('btn-reset-cam').addEventListener('click', () => {
       if (threeCamera && threeControls) {
-        threeCamera.position.set(0, 320, 420);
-        threeControls.target.set(0, 20, 0);
+        threeCamera.position.set(0, 260, 340);
+        threeControls.target.set(0, 10, 0);
         threeControls.update();
       }
     });
@@ -990,4 +1206,5 @@
     loadIsochrones();
   </script>
 </body>
+
 </html>
