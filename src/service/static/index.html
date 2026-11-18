@@ -115,9 +115,48 @@
       <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital Twin</button>
     </div>
 
+    <!-- Operational Mode: Real-Time Prediction vs Scenario Simulation -->
+    <div class="card">
+      <div class="card-title">Operational Intelligence Mode</div>
+      <div style="display:flex; gap:6px;">
+        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">🛰️ Real-Time Forecast</button>
+        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">⚙️ Flood Simulation</button>
+      </div>
+
+      <!-- Real-Time Nowcast Panel -->
+      <div id="panel-realtime" style="display:flex; flex-direction:column; gap:8px;">
+        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">
+          Live automated meteorological sync from Open-Meteo for Thiruvananthapuram (8.50°N, 76.95°E).
+        </p>
+        <div style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
+          <div><strong>Feed:</strong> Open-Meteo Satellite/NWP</div>
+          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span></div>
+        </div>
+        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">⚡ Fetch Live Weather & Predict</button>
+      </div>
+
+      <!-- Scenario Simulation Panel -->
+      <div id="panel-simulation" style="display:none; flex-direction:column; gap:8px;">
+        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">
+          Run hydrodynamic surrogate simulations for standardized design storms or historical disasters.
+        </p>
+        <label>Scenario Preset:</label>
+        <select id="sim-scenario-select">
+          <option value="50yr" selected>50-Year Extreme Cloudburst (90 mm/hr, 6h)</option>
+          <option value="august2018">August 2018 Kerala Mega-Flood (GPM IMERG, 8h)</option>
+          <option value="10yr">10-Year Monsoon Heavy Storm (45 mm/hr, 6h)</option>
+          <option value="100yr">100-Year Catastrophic Deluge (150 mm/hr, 6h)</option>
+        </select>
+        <button id="btn-run-simulation" class="btn-primary" style="font-weight:700;">🚀 Run Flood Simulation</button>
+      </div>
+    </div>
+
     <!-- Live Telemetry Card -->
     <div class="card">
       <div class="card-title">Forecast Telemetry <span id="status-tag" style="color: #10b981;">Online</span></div>
+      <div style="font-size:0.75rem; color:#38bdf8; margin-bottom:4px;">
+        Mode: <strong id="telemetry-source">50-Year Design Cloudburst</strong>
+      </div>
       <div class="stat-grid">
         <div class="stat-box">
           <div class="stat-val" id="stat-peak">0.82 m</div>
@@ -398,8 +437,16 @@
     let isPlayingSimulation = false;
     let simInterval = null;
 
-    async function init3DDigitalTwin() {
-      if (is3DInitialized) return;
+    async function init3DDigitalTwin(forceRefresh = false) {
+      if (is3DInitialized && !forceRefresh) return;
+      if (is3DInitialized && forceRefresh) {
+        const resp = await fetch('/api/terrain/3d');
+        if (resp.ok) {
+          terrain3DData = await resp.json();
+          update3DWaterSurface();
+        }
+        return;
+      }
       const container = document.getElementById('three-container');
 
       // Fetch 3D data from FastAPI endpoint
@@ -857,6 +904,83 @@
         document.getElementById('plan-diff-card').style.display = 'block';
       } finally {
         btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)';
+      }
+    });
+
+    // Operational Intelligence Mode (Real-Time vs Simulation)
+    const tabRealtime = document.getElementById('btn-tab-realtime');
+    const tabSim = document.getElementById('btn-tab-sim');
+    const panelRealtime = document.getElementById('panel-realtime');
+    const panelSimulation = document.getElementById('panel-simulation');
+
+    tabRealtime.addEventListener('click', () => {
+      tabRealtime.classList.replace('btn-secondary', 'btn-primary');
+      tabSim.classList.replace('btn-primary', 'btn-secondary');
+      panelRealtime.style.display = 'flex';
+      panelSimulation.style.display = 'none';
+    });
+
+    tabSim.addEventListener('click', () => {
+      tabSim.classList.replace('btn-secondary', 'btn-primary');
+      tabRealtime.classList.replace('btn-primary', 'btn-secondary');
+      panelSimulation.style.display = 'flex';
+      panelRealtime.style.display = 'none';
+    });
+
+    // Run Real-Time Nowcast
+    const btnRealtime = document.getElementById('btn-run-realtime');
+    btnRealtime.addEventListener('click', async () => {
+      btnRealtime.innerText = '⚡ Fetching Live Weather & Computing...';
+      try {
+        const resp = await fetch('/api/forecast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'realtime' })
+        });
+        const d = await resp.json();
+        document.getElementById('telemetry-source').innerText = d.source || 'Open-Meteo Real-Time Nowcast';
+        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m || 0).toFixed(2)} m`;
+        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha || 0)} ha`;
+        timeSlider.max = (d.time_steps || 6) - 1;
+
+        await loadRoadRisk();
+        await loadFacilities();
+        if (is3DInitialized) {
+          await init3DDigitalTwin(true);
+        }
+      } catch (err) {
+        alert("Real-time forecast error: " + err);
+      } finally {
+        btnRealtime.innerText = '⚡ Fetch Live Weather & Predict';
+      }
+    });
+
+    // Run Scenario Simulation
+    const btnSim = document.getElementById('btn-run-simulation');
+    btnSim.addEventListener('click', async () => {
+      const preset = document.getElementById('sim-scenario-select').value;
+      btnSim.innerText = '🚀 Simulating Hydrodynamic Rollout...';
+      try {
+        const resp = await fetch('/api/forecast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'simulation', scenario_preset: preset })
+        });
+        const d = await resp.json();
+        document.getElementById('telemetry-source').innerText = d.source || 'Scenario Simulation';
+        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m || 0).toFixed(2)} m`;
+        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha || 0)} ha`;
+        timeSlider.max = (d.time_steps || 6) - 1;
+
+        await loadRoadRisk();
+        await loadFacilities();
+        if (is3DInitialized) {
+          await init3DDigitalTwin(true);
+        }
+      } catch (err) {
+        alert("Simulation error: " + err);
+      } finally {
+        btnSim.innerText = '🚀 Run Flood Simulation';
       }
     });
 

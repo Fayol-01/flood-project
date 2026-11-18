@@ -72,6 +72,24 @@ def test_planning_edit_endpoint(client):
     assert "percent_area_reduction" in data
 
 
+def test_list_scenarios_endpoint(client):
+    resp = client.get("/api/scenarios")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "live" in data
+    assert "50yr" in data
+    assert "august2018" in data
+
+
+def test_forecast_scenario_preset(client):
+    payload = {"mode": "simulation", "scenario_preset": "10yr"}
+    resp = client.post("/api/forecast", json=payload)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["mode"] == "Scenario Simulation"
+    assert "peak_depth_m" in data
+
+
 def test_3d_terrain_endpoint(client):
     resp = client.get("/api/terrain/3d")
     assert resp.status_code == 200
