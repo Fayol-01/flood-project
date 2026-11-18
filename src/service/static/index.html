@@ -359,17 +359,37 @@
         <button id="btn-tex-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⛰️ Topo</button>
       </div>
 
+      <label>Water Visualization Mode:</label>
+      <div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button id="btn-water-real" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🌊 Realistic Water</button>
+        <button id="btn-water-hazard" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⚠️ Hazard Heatmap</button>
+      </div>
+
+      <label>Google Earth Camera Views:</label>
+      <div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button id="btn-cam-flyover" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🦅 Flyover</button>
+        <button id="btn-cam-topdown" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🛰️ Overhead</button>
+        <button id="btn-cam-horizon" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🏙️ Horizon</button>
+        <button id="btn-cam-orbit" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🔄 Orbit</button>
+      </div>
+
+      <label>Atmosphere & Sky Lighting:</label>
+      <div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button id="btn-sky-day" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">☀️ Daylight Sky</button>
+        <button id="btn-sky-dark" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🌙 Dark Tactical</button>
+      </div>
+
       <label>
         Vertical Terrain Exaggeration
-        <span id="exag-val" style="color:#38bdf8;">0.5x (Realistic)</span>
+        <span id="exag-val" style="color:#38bdf8;">0.45x (Realistic)</span>
       </label>
-      <input type="range" id="exag-slider" min="0.1" max="2.5" value="0.5" step="0.1">
+      <input type="range" id="exag-slider" min="0.1" max="2.0" value="0.45" step="0.05">
 
       <label style="margin-top:4px;">
         Flood Water Transparency
-        <span id="water-opac-val" style="color:#38bdf8;">75%</span>
+        <span id="water-opac-val" style="color:#38bdf8;">82%</span>
       </label>
-      <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.75" step="0.05">
+      <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.82" step="0.05">
 
       <button id="btn-reset-cam" class="btn-secondary" style="margin-top:6px;">Reset 3D Overview Camera</button>
     </div>
@@ -456,6 +476,7 @@
       <div class="hud-title">3D Terrain Inspector</div>
       <div><strong>Elevation:</strong> <span id="hud-elev">--</span> m</div>
       <div><strong>Water Depth:</strong> <span id="hud-depth">--</span> m</div>
+      <div><strong>Surface Water Level:</strong> <span id="hud-wse">--</span> m</div>
       <div><strong>Status:</strong> <span id="hud-status" style="color:#10b981;">Dry Ground</span></div>
       <p style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">Left-drag: Rotate | Right-drag: Pan | Scroll: Zoom</p>
     </div>
@@ -606,15 +627,132 @@
     }
 
     // ==========================================
-    // 3D THREE.JS DIGITAL TWIN ENGINE
+    // 3D THREE.JS DIGITAL TWIN ENGINE (GOOGLE EARTH STYLE)
     // ==========================================
     let threeScene, threeCamera, threeRenderer, threeControls;
-    let terrainMesh, waterMesh, facilityMarkersGroup;
+    let terrainMesh, waterMesh, skirtMesh, facilityMarkersGroup;
+    let ambientLight, hemiLight, dirLight;
     let terrain3DData = null;
     let is3DInitialized = false;
     let isPlayingSimulation = false;
     let simInterval = null;
     let satTexture = null, streetsTexture = null, activeTextureMode = 'sat';
+    let waterVisualMode = 'realistic'; // 'realistic' | 'hazard'
+    let skyAtmosphereMode = 'daylight'; // 'daylight' | 'dark'
+    let wetVertexIndices = [];
+    let wetBaseHeights = [];
+    let waterWavePhase = 0;
+
+    function setAtmosphere(mode) {
+      skyAtmosphereMode = mode;
+      const btnDay = document.getElementById('btn-sky-day');
+      const btnDark = document.getElementById('btn-sky-dark');
+      if (btnDay && btnDark) {
+        btnDay.className = mode === 'daylight' ? 'btn-primary' : 'btn-secondary';
+        btnDark.className = mode === 'dark' ? 'btn-primary' : 'btn-secondary';
+      }
+      if (!threeScene) return;
+      if (mode === 'daylight') {
+        threeScene.background = new THREE.Color(0xbfe0ff); // Google Earth soft sky blue
+        threeScene.fog = new THREE.FogExp2(0xbfe0ff, 0.0006);
+        if (ambientLight) ambientLight.intensity = 0.95;
+        if (dirLight) {
+          dirLight.intensity = 1.35;
+          dirLight.color.setHex(0xfffaed);
+        }
+        if (hemiLight) {
+          hemiLight.color.setHex(0xe0f2fe);
+          hemiLight.groundColor.setHex(0x334155);
+          hemiLight.intensity = 0.65;
+        }
+      } else {
+        threeScene.background = new THREE.Color(0x0b132b); // Dark tactical
+        threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0008);
+        if (ambientLight) ambientLight.intensity = 0.65;
+        if (dirLight) {
+          dirLight.intensity = 0.95;
+          dirLight.color.setHex(0xfffbeb);
+        }
+        if (hemiLight) {
+          hemiLight.color.setHex(0x38bdf8);
+          hemiLight.groundColor.setHex(0x0f172a);
+          hemiLight.intensity = 0.4;
+        }
+      }
+    }
+
+    function createOrUpdateSkirt() {
+      if (!terrain3DData) return;
+      const W = terrain3DData.width;
+      const H = terrain3DData.height;
+      const elev = terrain3DData.elevation;
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+      const meshSize = 500;
+      const yBase = -18.0;
+
+      // Clockwise perimeter path
+      const perimeter = [];
+      for (let c = 0; c < W; c++) perimeter.push([0, c]);
+      for (let r = 1; r < H; r++) perimeter.push([r, W - 1]);
+      for (let c = W - 2; c >= 0; c--) perimeter.push([H - 1, c]);
+      for (let r = H - 2; r >= 1; r--) perimeter.push([r, 0]);
+
+      const numPts = perimeter.length;
+      const positions = new Float32Array((numPts * 6 + 6) * 3);
+      let ptr = 0;
+
+      for (let i = 0; i < numPts; i++) {
+        const next_i = (i + 1) % numPts;
+        const [r1, c1] = perimeter[i];
+        const [r2, c2] = perimeter[next_i];
+
+        const x1 = ((c1 / (W - 1)) - 0.5) * meshSize;
+        const z1 = ((r1 / (H - 1)) - 0.5) * meshSize;
+        const y1 = elev[r1][c1] * exag;
+
+        const x2 = ((c2 / (W - 1)) - 0.5) * meshSize;
+        const z2 = ((r2 / (H - 1)) - 0.5) * meshSize;
+        const y2 = elev[r2][c2] * exag;
+
+        // Quad triangle 1
+        positions[ptr++] = x1; positions[ptr++] = y1; positions[ptr++] = z1;
+        positions[ptr++] = x1; positions[ptr++] = yBase; positions[ptr++] = z1;
+        positions[ptr++] = x2; positions[ptr++] = y2; positions[ptr++] = z2;
+
+        // Quad triangle 2
+        positions[ptr++] = x2; positions[ptr++] = y2; positions[ptr++] = z2;
+        positions[ptr++] = x1; positions[ptr++] = yBase; positions[ptr++] = z1;
+        positions[ptr++] = x2; positions[ptr++] = yBase; positions[ptr++] = z2;
+      }
+
+      // Bottom diorama cap
+      const h2 = meshSize / 2;
+      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = -h2;
+      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = h2;
+      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = -h2;
+
+      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = -h2;
+      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = h2;
+      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = h2;
+
+      if (!skirtMesh) {
+        const skirtGeo = new THREE.BufferGeometry();
+        skirtGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        skirtGeo.computeVertexNormals();
+        const skirtMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.88,
+          metalness: 0.12,
+          side: THREE.DoubleSide
+        });
+        skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+        threeScene.add(skirtMesh);
+      } else {
+        skirtMesh.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        skirtMesh.geometry.attributes.position.needsUpdate = true;
+        skirtMesh.geometry.computeVertexNormals();
+      }
+    }
 
     async function init3DDigitalTwin(forceRefresh = false) {
       if (is3DInitialized && !forceRefresh) return;
@@ -643,17 +781,15 @@
 
       // Three.js Scene Setup
       threeScene = new THREE.Scene();
-      threeScene.background = new THREE.Color(0x0b132b);
-      threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0008);
-
       const aspect = container.clientWidth / container.clientHeight;
-      threeCamera = new THREE.PerspectiveCamera(45, aspect, 1, 3000);
-      threeCamera.position.set(0, 260, 340);
+      threeCamera = new THREE.PerspectiveCamera(42, aspect, 1, 3500);
+      threeCamera.position.set(0, 220, 320);
 
       threeRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       threeRenderer.setSize(container.clientWidth, container.clientHeight);
       threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       threeRenderer.shadowMap.enabled = true;
+      threeRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
       threeRenderer.outputEncoding = THREE.sRGBEncoding;
       container.appendChild(threeRenderer.domElement);
 
@@ -661,26 +797,41 @@
       threeControls.enableDamping = true;
       threeControls.dampingFactor = 0.05;
       threeControls.maxPolarAngle = Math.PI / 2.05; // Prevent dipping beneath ground
-      threeControls.target.set(0, 10, 0);
+      threeControls.target.set(0, 15, 0);
 
-      // Lighting - Optimized for photorealistic satellite terrain
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+      // Lighting - Optimized for Google Earth daylight atmosphere
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
       threeScene.add(ambientLight);
 
-      const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.5);
+      hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.65);
       threeScene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight = new THREE.DirectionalLight(0xfffaed, 1.35);
       dirLight.position.set(220, 450, 260);
       dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
       threeScene.add(dirLight);
 
-      // Texture Loader for Satellite & Streets
+      setAtmosphere(skyAtmosphereMode);
+
+      // Texture Loader for Satellite & Streets (2048x2048 Anisotropic Ultra-HD)
       const texLoader = new THREE.TextureLoader();
+      const maxAniso = threeRenderer.capabilities.getMaxAnisotropy();
+
       satTexture = texLoader.load('/static/satellite_texture.png');
       satTexture.encoding = THREE.sRGBEncoding;
+      satTexture.anisotropy = maxAniso;
+      satTexture.generateMipmaps = true;
+      satTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      satTexture.magFilter = THREE.LinearFilter;
+
       streetsTexture = texLoader.load('/static/streets_texture.png');
       streetsTexture.encoding = THREE.sRGBEncoding;
+      streetsTexture.anisotropy = maxAniso;
+      streetsTexture.generateMipmaps = true;
+      streetsTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      streetsTexture.magFilter = THREE.LinearFilter;
 
       // Terrain Mesh Construction
       const meshSize = 500;
@@ -689,28 +840,19 @@
 
       const tPositions = terrainGeo.attributes.position.array;
       const tColors = new Float32Array(tPositions.length);
-
       const maxRelElev = Math.max(1, terrain3DData.max_elevation_m - terrain3DData.min_elevation_m);
 
       for (let r = 0; r < H; r++) {
         for (let c = 0; c < W; c++) {
           const idx = (r * W + c) * 3;
           const e = elev[r][c];
-          tPositions[idx + 1] = e * exag; // Y is height
+          tPositions[idx + 1] = e * exag; // Y is elevation
 
-          // Topographic color gradient fallback
+          // Topographic gradient fallback
           const ratio = Math.min(1.0, e / maxRelElev);
-          let cr, cg, cb;
-          if (ratio < 0.25) {
-            cr = 0.15 + ratio * 0.1; cg = 0.35 + ratio * 0.2; cb = 0.2;
-          } else if (ratio < 0.65) {
-            cr = 0.25 + ratio * 0.3; cg = 0.30 + ratio * 0.2; cb = 0.25;
-          } else {
-            cr = 0.45 + ratio * 0.3; cg = 0.40 + ratio * 0.25; cb = 0.35;
-          }
-          tColors[idx] = cr;
-          tColors[idx + 1] = cg;
-          tColors[idx + 2] = cb;
+          tColors[idx] = 0.15 + ratio * 0.35;
+          tColors[idx + 1] = 0.35 + ratio * 0.25;
+          tColors[idx + 2] = 0.20 + ratio * 0.25;
         }
       }
 
@@ -719,7 +861,7 @@
 
       const terrainMat = new THREE.MeshStandardMaterial({
         map: satTexture,
-        roughness: 0.8,
+        roughness: 0.78,
         metalness: 0.05,
         flatShading: false,
       });
@@ -727,32 +869,59 @@
       terrainMesh.receiveShadow = true;
       threeScene.add(terrainMesh);
 
-      // Water Volume Surface Mesh Construction
+      // Construct Geological Skirt Pedestal
+      createOrUpdateSkirt();
+
+      // Realistic Water Volume Surface Construction
       const waterGeo = new THREE.PlaneGeometry(meshSize, meshSize, W - 1, H - 1);
       waterGeo.rotateX(-Math.PI / 2);
 
+      const wColors = new Float32Array(W * H * 3);
+      waterGeo.setAttribute('color', new THREE.BufferAttribute(wColors, 3));
+
       const waterMat = new THREE.MeshStandardMaterial({
-        color: 0x0284c7,
-        roughness: 0.1,
-        metalness: 0.4,
+        vertexColors: true,
+        roughness: 0.08,
+        metalness: 0.45,
         transparent: true,
         opacity: parseFloat(document.getElementById('water-opac-slider').value),
+        depthWrite: false,
       });
       waterMesh = new THREE.Mesh(waterGeo, waterMat);
       threeScene.add(waterMesh);
 
-      // Facilities 3D Landmark Pins
+      // Google Earth Style 3D Facility Landmark Pins with Vertical Beacons
       facilityMarkersGroup = new THREE.Group();
-      const pinGeo = new THREE.SphereGeometry(2.5, 16, 16);
-      const pinMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const stemGeo = new THREE.CylinderGeometry(0.5, 0.5, 12, 8);
+      const stemMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 });
+      const pinHeadGeo = new THREE.SphereGeometry(3.0, 16, 16);
 
       (terrain3DData.facilities || []).forEach(fac => {
-        const marker = new THREE.Mesh(pinGeo, pinMat);
+        const facGroup = new THREE.Group();
         const gx = ((fac.col / (W - 1)) - 0.5) * meshSize;
         const gz = ((fac.row / (H - 1)) - 0.5) * meshSize;
-        const gy = fac.elev * exag + 6.0;
-        marker.position.set(gx, gy, gz);
-        facilityMarkersGroup.add(marker);
+        const gy = fac.elev * exag;
+
+        // Vertical beacon stem
+        const stem = new THREE.Mesh(stemGeo, stemMat);
+        stem.position.y = 6.0;
+        facGroup.add(stem);
+
+        // Glowing pin head
+        const headMat = new THREE.MeshStandardMaterial({
+          color: 0x00f0ff,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.6,
+          roughness: 0.2,
+          metalness: 0.8
+        });
+        const head = new THREE.Mesh(pinHeadGeo, headMat);
+        head.position.y = 12.0;
+        facGroup.add(head);
+
+        facGroup.position.set(gx, gy, gz);
+        facGroup.userData = fac;
+        facilityMarkersGroup.add(facGroup);
       });
       threeScene.add(facilityMarkersGroup);
 
@@ -782,16 +951,28 @@
           const elevM = (elev[r][c] + terrain3DData.min_elevation_m).toFixed(1);
           const curStep = parseInt(document.getElementById('time-slider').value);
           const depths = terrain3DData.depth_series[curStep] || [];
-          const dVal = (depths[r] ? depths[r][c] : 0.0).toFixed(2);
+          const dVal = parseFloat(depths[r] ? depths[r][c] : 0.0);
+          const wseM = (parseFloat(elevM) + dVal).toFixed(2);
 
           document.getElementById('hud-elev').innerText = elevM;
-          document.getElementById('hud-depth').innerText = dVal;
+          document.getElementById('hud-depth').innerText = dVal.toFixed(2);
+          document.getElementById('hud-wse').innerText = dVal > 0.04 ? `${wseM} m` : 'N/A';
+
           const statusElem = document.getElementById('hud-status');
-          if (parseFloat(dVal) > 0.05) {
-            statusElem.innerText = `Submerged (${dVal} m)`;
+          if (dVal >= 0.60) {
+            statusElem.innerText = `Catastrophic Inundation (${dVal.toFixed(2)} m)`;
             statusElem.style.color = '#ef4444';
+          } else if (dVal >= 0.30) {
+            statusElem.innerText = `High Flood / Impassable (${dVal.toFixed(2)} m)`;
+            statusElem.style.color = '#f97316';
+          } else if (dVal >= 0.15) {
+            statusElem.innerText = `Moderate Flood (${dVal.toFixed(2)} m)`;
+            statusElem.style.color = '#f59e0b';
+          } else if (dVal > 0.04) {
+            statusElem.innerText = `Shallow Water (${dVal.toFixed(2)} m)`;
+            statusElem.style.color = '#38bdf8';
           } else {
-            statusElem.innerText = 'Dry Ground';
+            statusElem.innerText = 'Dry Ground (Passable)';
             statusElem.style.color = '#10b981';
           }
         }
@@ -812,6 +993,24 @@
     function animate3D() {
       requestAnimationFrame(animate3D);
       if (threeControls) threeControls.update();
+
+      // Subtle dynamic fluid wave shimmer on inundated vertices
+      if (is3DInitialized && waterMesh && wetVertexIndices.length > 0) {
+        waterWavePhase += 0.04;
+        const wPos = waterMesh.geometry.attributes.position.array;
+        const exag = parseFloat(document.getElementById('exag-slider').value);
+        const waveAmp = 0.10 * Math.min(1.0, exag);
+
+        for (let i = 0; i < wetVertexIndices.length; i++) {
+          const idx = wetVertexIndices[i];
+          const baseH = wetBaseHeights[i];
+          const wx = wPos[idx];
+          const wz = wPos[idx + 2];
+          wPos[idx + 1] = baseH + Math.sin(waterWavePhase + wx * 0.12 + wz * 0.12) * waveAmp;
+        }
+        waterMesh.geometry.attributes.position.needsUpdate = true;
+      }
+
       if (threeRenderer && threeScene && threeCamera) {
         threeRenderer.render(threeScene, threeCamera);
       }
@@ -827,6 +1026,10 @@
 
       const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
       const wPositions = waterMesh.geometry.attributes.position.array;
+      const wColors = waterMesh.geometry.attributes.color.array;
+
+      wetVertexIndices = [];
+      wetBaseHeights = [];
 
       for (let r = 0; r < H; r++) {
         for (let c = 0; c < W; c++) {
@@ -834,17 +1037,44 @@
           const e = elev[r][c];
           const d = depths[r] ? depths[r][c] : 0.0;
 
-          if (d >= 0.03) {
-            // Water surface sits at bed elevation + water depth
-            wPositions[idx + 1] = (e + d) * exag + 0.35;
+          if (d >= 0.04) {
+            // True physical water elevation: ground bed + fluid depth
+            const surfaceY = (e + d) * exag + 0.12;
+            wPositions[idx + 1] = surfaceY;
+            wetVertexIndices.push(idx);
+            wetBaseHeights.push(surfaceY);
+
+            if (waterVisualMode === 'realistic') {
+              // High-fidelity natural water absorption color grading by depth
+              const ratio = Math.min(1.0, d / 0.75);
+              // Shallow crystalline cyan -> deep royal azure/navy
+              wColors[idx] = 0.10 - ratio * 0.07;     // Red
+              wColors[idx + 1] = 0.75 - ratio * 0.40; // Green
+              wColors[idx + 2] = 0.98 - ratio * 0.18; // Blue
+            } else {
+              // High-contrast emergency hazard grading
+              if (d < 0.15) {
+                wColors[idx] = 0.06; wColors[idx + 1] = 0.85; wColors[idx + 2] = 0.55; // Low risk (Emerald)
+              } else if (d < 0.30) {
+                wColors[idx] = 0.96; wColors[idx + 1] = 0.72; wColors[idx + 2] = 0.10; // Medium (Amber)
+              } else if (d < 0.60) {
+                wColors[idx] = 0.98; wColors[idx + 1] = 0.42; wColors[idx + 2] = 0.05; // High (Orange)
+              } else {
+                wColors[idx] = 0.95; wColors[idx + 1] = 0.12; wColors[idx + 2] = 0.25; // Critical (Crimson)
+              }
+            }
           } else {
-            // Sink water surface below ground in dry areas
-            wPositions[idx + 1] = (e * exag) - 5.0;
+            // Sub-surface anchor: hugs ground elevation minus 0.20m without cliff artifacts
+            wPositions[idx + 1] = (e * exag) - 0.20;
+            wColors[idx] = 0.0;
+            wColors[idx + 1] = 0.0;
+            wColors[idx + 2] = 0.0;
           }
         }
       }
 
       waterMesh.geometry.attributes.position.needsUpdate = true;
+      waterMesh.geometry.attributes.color.needsUpdate = true;
       waterMesh.geometry.computeVertexNormals();
     }
 
@@ -865,13 +1095,15 @@
       terrainMesh.geometry.attributes.position.needsUpdate = true;
       terrainMesh.geometry.computeVertexNormals();
 
+      // Update geological skirt
+      createOrUpdateSkirt();
+
       // Update facilities height
       if (facilityMarkersGroup && terrain3DData.facilities) {
-        const meshSize = 500;
-        facilityMarkersGroup.children.forEach((marker, idx) => {
+        facilityMarkersGroup.children.forEach((group, idx) => {
           const fac = terrain3DData.facilities[idx];
           if (fac) {
-            marker.position.y = fac.elev * exag + 6.0;
+            group.position.y = fac.elev * exag;
           }
         });
       }
@@ -980,6 +1212,64 @@
     document.getElementById('btn-tex-streets').addEventListener('click', () => setTextureMode('streets'));
     document.getElementById('btn-tex-topo').addEventListener('click', () => setTextureMode('topo'));
 
+    // Water Visualization Mode Switcher
+    function setWaterMode(mode) {
+      waterVisualMode = mode;
+      const btnReal = document.getElementById('btn-water-real');
+      const btnHaz = document.getElementById('btn-water-hazard');
+      if (btnReal && btnHaz) {
+        btnReal.className = mode === 'realistic' ? 'btn-primary' : 'btn-secondary';
+        btnHaz.className = mode === 'hazard' ? 'btn-primary' : 'btn-secondary';
+      }
+      update3DWaterSurface();
+    }
+
+    document.getElementById('btn-water-real').addEventListener('click', () => setWaterMode('realistic'));
+    document.getElementById('btn-water-hazard').addEventListener('click', () => setWaterMode('hazard'));
+
+    // Google Earth Camera Presets
+    document.getElementById('btn-cam-flyover').addEventListener('click', () => {
+      if (threeCamera && threeControls) {
+        threeControls.autoRotate = false;
+        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
+        threeCamera.position.set(0, 220, 320);
+        threeControls.target.set(0, 15, 0);
+        threeControls.update();
+      }
+    });
+
+    document.getElementById('btn-cam-topdown').addEventListener('click', () => {
+      if (threeCamera && threeControls) {
+        threeControls.autoRotate = false;
+        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
+        threeCamera.position.set(0, 480, 5);
+        threeControls.target.set(0, 0, 0);
+        threeControls.update();
+      }
+    });
+
+    document.getElementById('btn-cam-horizon').addEventListener('click', () => {
+      if (threeCamera && threeControls) {
+        threeControls.autoRotate = false;
+        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
+        threeCamera.position.set(0, 60, 280);
+        threeControls.target.set(0, 22, 0);
+        threeControls.update();
+      }
+    });
+
+    document.getElementById('btn-cam-orbit').addEventListener('click', () => {
+      if (threeControls) {
+        threeControls.autoRotate = !threeControls.autoRotate;
+        threeControls.autoRotateSpeed = 1.2;
+        document.getElementById('btn-cam-orbit').classList.toggle('btn-active', threeControls.autoRotate);
+      }
+    });
+
+    // Atmosphere & Sky Switcher
+    document.getElementById('btn-sky-day').addEventListener('click', () => setAtmosphere('daylight'));
+    document.getElementById('btn-sky-dark').addEventListener('click', () => setAtmosphere('dark'));
+
     // Exaggeration Slider
     document.getElementById('exag-slider').addEventListener('input', e => {
       document.getElementById('exag-val').innerText = `${e.target.value}x`;
@@ -996,8 +1286,10 @@
     // Reset Camera
     document.getElementById('btn-reset-cam').addEventListener('click', () => {
       if (threeCamera && threeControls) {
-        threeCamera.position.set(0, 260, 340);
-        threeControls.target.set(0, 10, 0);
+        threeControls.autoRotate = false;
+        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
+        threeCamera.position.set(0, 220, 320);
+        threeControls.target.set(0, 15, 0);
         threeControls.update();
       }
     });
