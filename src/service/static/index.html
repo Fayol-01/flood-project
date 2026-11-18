@@ -5,294 +5,89 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Urban Flood AI Digital Twin | Thiruvananthapuram</title>
-  <!-- Leaflet CSS -->
+  <!-- Leaflet CSS for 2D map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- MapLibre GL JS v4 for GIS 3D terrain -->
+  <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.5.2/dist/maplibre-gl.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-  <!-- Three.js + OrbitControls for 3D Digital Twin -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Inter', sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      overflow: hidden;
-      height: 100vh;
-      display: flex;
-    }
-
-    #sidebar {
-      width: 420px;
-      height: 100vh;
-      background: #1e293b;
-      border-right: 1px solid #334155;
-      padding: 18px;
-      overflow-y: auto;
-      z-index: 1000;
-      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4);
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    #view-container {
-      flex: 1;
-      height: 100vh;
-      position: relative;
-      background: #0b0f19;
-    }
-
-    #map {
-      width: 100%;
-      height: 100%;
-      position: absolute;
-      top: 0;
-      left: 0;
-    }
-
-    #three-container {
-      width: 100%;
-      height: 100%;
-      position: absolute;
-      top: 0;
-      left: 0;
-      display: none;
-    }
-
-    h1 {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #38bdf8;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .badge {
-      background: #0369a1;
-      color: #e0f2fe;
-      font-size: 0.7rem;
-      padding: 3px 8px;
-      border-radius: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-    }
-
-    .subtitle {
-      font-size: 0.8rem;
-      color: #94a3b8;
-      line-height: 1.4;
-    }
-
-    .card {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .card-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .stat-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .stat-box {
-      background: #1e293b;
-      border-radius: 8px;
-      padding: 10px;
-      text-align: center;
-      border: 1px solid #334155;
-    }
-
-    .stat-val {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #38bdf8;
-    }
-
-    .stat-lbl {
-      font-size: 0.7rem;
-      color: #94a3b8;
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
-
-    label {
-      font-size: 0.8rem;
-      color: #cbd5e1;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    select,
-    button,
-    input[type="range"] {
-      width: 100%;
-      background: #1e293b;
-      border: 1px solid #475569;
-      color: #f8fafc;
-      padding: 8px 12px;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      outline: none;
-      cursor: pointer;
-    }
-
-    select:focus,
-    button:focus {
-      border-color: #38bdf8;
-    }
-
-    .btn-primary {
-      background: #0284c7;
-      border: none;
-      font-weight: 600;
-      transition: all 0.2s;
-    }
-
-    .btn-primary:hover {
-      background: #0369a1;
-    }
-
-    .btn-secondary {
-      background: #334155;
-      border: none;
-      font-weight: 600;
-      transition: all 0.2s;
-    }
-
-    .btn-secondary:hover {
-      background: #475569;
-    }
-
-    .btn-active {
-      background: #10b981 !important;
-      color: #fff;
-    }
-
-    .legend-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.75rem;
-      color: #94a3b8;
-    }
-
-    .legend-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-    }
-
-    /* 3D overlay HUD */
-    #hud-3d {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(8px);
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 14px;
-      color: #f8fafc;
-      font-size: 0.8rem;
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      z-index: 1000;
-      width: 250px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-    }
-
-    #hud-3d .hud-title {
-      font-weight: 700;
-      color: #38bdf8;
-      font-size: 0.85rem;
-      text-transform: uppercase;
-    }
-
-    /* Custom Leaflet overrides */
-    .leaflet-popup-content-wrapper {
-      background: #1e293b;
-      color: #f8fafc;
-      border: 1px solid #475569;
-      border-radius: 8px;
-    }
-
-    .leaflet-popup-tip {
-      background: #1e293b;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; }
+    #sidebar { width: 420px; height: 100vh; background: #1e293b; border-right: 1px solid #334155; padding: 18px; overflow-y: auto; z-index: 1000; box-shadow: 4px 0 16px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 16px; }
+    #view-container { flex: 1; height: 100vh; position: relative; background: #0b0f19; }
+    #map { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+    #gis3d-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: none; }
+    h1 { font-size: 1.25rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
+    .badge { background: #0369a1; color: #e0f2fe; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; text-transform: uppercase; }
+    .subtitle { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
+    .btn-primary { background: #0369a1; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 600; width: 100%; transition: background 0.15s; }
+    .btn-primary:hover { background: #0284c7; }
+    .btn-secondary { background: #334155; color: #cbd5e1; border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 500; width: 100%; transition: background 0.15s; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-active { background: #7c3aed !important; color: #fff !important; }
+    select, input[type=range] { width: 100%; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 7px 10px; font-size: 0.8rem; }
+    label { font-size: 0.75rem; color: #94a3b8; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat-box { background: #1e293b; border-radius: 8px; padding: 10px; text-align: center; border: 1px solid #334155; }
+    .stat-val { font-size: 1.1rem; font-weight: 700; color: #38bdf8; }
+    .stat-lbl { font-size: 0.65rem; color: #94a3b8; margin-top: 2px; }
+    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+    /* 3D HUD overlay */
+    #hud-3d { position: absolute; top: 20px; right: 20px; background: rgba(15,23,42,0.9); backdrop-filter: blur(8px); border: 1px solid #334155; border-radius: 10px; padding: 14px; color: #f8fafc; font-size: 0.8rem; display: none; flex-direction: column; gap: 8px; z-index: 1000; width: 260px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+    #hud-3d .hud-title { font-weight: 700; color: #38bdf8; font-size: 0.85rem; text-transform: uppercase; }
+    /* GIS 3D loading overlay */
+    #gis3d-loading { position: absolute; inset: 0; background: rgba(11,15,25,0.8); display: none; align-items: center; justify-content: center; z-index: 2000; flex-direction: column; gap: 12px; color: #38bdf8; font-size: 0.9rem; font-weight: 600; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #334155; border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    /* Leaflet popup overrides */
+    .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; }
+    .leaflet-popup-tip { background: #1e293b; }
+    /* MapLibre compass hide */
+    .maplibregl-ctrl-compass { display: none; }
+    /* MapLibre attribution */
+    .maplibregl-ctrl-attrib { font-size: 10px !important; }
+    /* Flood depth legend bar in 3D */
+    #depth-legend { position: absolute; bottom: 24px; right: 20px; background: rgba(15,23,42,0.88); border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; z-index: 1000; display: none; font-size: 0.72rem; color: #cbd5e1; gap: 4px; flex-direction: column; }
+    #depth-legend .bar { height: 10px; border-radius: 3px; background: linear-gradient(to right, #06b6d4, #0ea5e9, #f59e0b, #ef4444, #7c3aed); margin: 4px 0; width: 180px; }
+    #depth-legend .labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: #94a3b8; }
   </style>
 </head>
 
 <body>
-
   <div id="sidebar">
     <div>
       <h1>FloodAI Twin <span class="badge">Deep Ensemble</span></h1>
-      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km² · 30m grid) · Physics-AI Surrogate + Network
-        Routing</p>
+      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km&sup2; &middot; 30m grid) &middot; Physics-AI Surrogate + GIS 3D</p>
     </div>
 
-    <!-- Mode Switcher: 2D GIS Map vs 3D Digital Twin -->
+    <!-- Mode Switcher -->
     <div style="display:flex; gap:6px; background:#0f172a; padding:4px; border-radius:8px; border:1px solid #334155;">
       <button id="btn-mode-2d" class="btn-primary" style="flex:1; padding:7px; font-size:0.8rem;">2D GIS Map</button>
-      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital
-        Twin</button>
+      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital Twin</button>
     </div>
 
-    <!-- Operational Mode: Real-Time Prediction vs Scenario Simulation -->
+    <!-- Operational Mode -->
     <div class="card">
       <div class="card-title">Operational Intelligence Mode</div>
       <div style="display:flex; gap:6px;">
-        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">🛰️ Real-Time
-          Forecast</button>
-        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">⚙️ Flood
-          Simulation</button>
+        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">&#128752; Real-Time Forecast</button>
+        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">&#9881; Flood Simulation</button>
       </div>
-
-      <!-- Real-Time Nowcast Panel -->
+      <!-- Real-Time Panel -->
       <div id="panel-realtime" style="display:flex; flex-direction:column; gap:8px;">
-        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">
-          Live automated meteorological sync from Open-Meteo for Thiruvananthapuram (8.50°N, 76.95°E).
-        </p>
-        <div
-          style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
+        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">Live automated meteorological sync from Open-Meteo for Thiruvananthapuram (8.50&deg;N, 76.95&deg;E).</p>
+        <div style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
           <div><strong>Feed:</strong> Open-Meteo Satellite/NWP</div>
-          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span>
-          </div>
+          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span></div>
         </div>
-        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">⚡ Fetch Live Weather &
-          Predict</button>
+        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">&#9889; Fetch Live Weather &amp; Predict</button>
       </div>
-
       <!-- Scenario Simulation Panel -->
       <div id="panel-simulation" style="display:none; flex-direction:column; gap:8px;">
-        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">
-          Run hydrodynamic surrogate simulations for standardized design storms or historical disasters.
-        </p>
+        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">Run hydrodynamic surrogate simulations for standardized design storms or historical disasters.</p>
         <label>Scenario Preset:</label>
         <select id="sim-scenario-select">
           <option value="50yr" selected>50-Year Extreme Cloudburst (90 mm/hr, 6h)</option>
@@ -300,111 +95,73 @@
           <option value="10yr">10-Year Monsoon Heavy Storm (45 mm/hr, 6h)</option>
           <option value="100yr">100-Year Catastrophic Deluge (150 mm/hr, 6h)</option>
         </select>
-        <button id="btn-run-simulation" class="btn-primary" style="font-weight:700;">🚀 Run Flood Simulation</button>
+        <button id="btn-run-simulation" class="btn-primary" style="font-weight:700;">&#128640; Run Flood Simulation</button>
       </div>
     </div>
 
-    <!-- Live Telemetry Card -->
+    <!-- Telemetry Card -->
     <div class="card">
-      <div class="card-title">Forecast Telemetry <span id="status-tag" style="color: #10b981;">Online</span></div>
-      <div style="font-size:0.75rem; color:#38bdf8; margin-bottom:4px;">
-        Mode: <strong id="telemetry-source">50-Year Design Cloudburst</strong>
-      </div>
+      <div class="card-title">Forecast Telemetry <span id="status-tag" style="color:#10b981;">Online</span></div>
+      <div style="font-size:0.75rem; color:#38bdf8; margin-bottom:4px;">Mode: <strong id="telemetry-source">50-Year Design Cloudburst</strong></div>
       <div class="stat-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="stat-peak">0.82 m</div>
-          <div class="stat-lbl">Peak Flood Depth</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-area">142 ha</div>
-          <div class="stat-lbl">Inundated Area</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-roads">12%</div>
-          <div class="stat-lbl">Impassable Roads</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-isolated">3 / 85</div>
-          <div class="stat-lbl">Isolated Facilities</div>
-        </div>
+        <div class="stat-box"><div class="stat-val" id="stat-peak">0.82 m</div><div class="stat-lbl">Peak Flood Depth</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-area">142 ha</div><div class="stat-lbl">Inundated Area</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-roads">12%</div><div class="stat-lbl">Impassable Roads</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-isolated">4 / 85</div><div class="stat-lbl">Isolated Facilities</div></div>
       </div>
     </div>
 
-    <!-- Time Slider Card -->
+    <!-- Time Slider -->
     <div class="card">
-      <div class="card-title">
-        Simulation Time Step
-        <span id="time-display" style="color:#38bdf8; font-weight:700;">T+3 hours</span>
+      <div class="card-title">Simulation Time Step <span id="time-display" style="color:#38bdf8;">T+0 hours</span></div>
+      <input type="range" id="time-slider" min="0" max="5" value="0" step="1">
+      <div style="display:flex; justify-content:space-between; font-size:0.65rem; color:#94a3b8;">
+        <span>T+0h (Onset)</span><span>T+2h</span><span>T+3h (Peak)</span><span>T+5h (Recession)</span>
       </div>
-      <input type="range" id="time-slider" min="0" max="5" value="3" step="1">
-      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:#64748b;">
-        <span>T+0h (Onset)</span>
-        <span>T+2h</span>
-        <span>T+3h (Peak)</span>
-        <span>T+5h (Recession)</span>
-      </div>
-      <div style="display:flex; gap:8px; margin-top:4px;">
-        <button id="btn-play-sim" class="btn-primary" style="flex:1; padding:6px 10px;">▶ Play Simulation</button>
-      </div>
+      <button id="btn-play-sim" class="btn-secondary">&#9654; Play Simulation</button>
     </div>
 
-    <!-- 3D View Specific Controls (Hidden in 2D) -->
+    <!-- 3D GIS Controls Card -->
     <div class="card" id="card-3d-controls" style="display:none;">
-      <div class="card-title">3D Digital Twin Visualizer</div>
+      <div class="card-title">&#127757; GIS 3D Visualization Settings</div>
 
-      <label>3D Surface Texture Style:</label>
-      <div style="display:flex; gap:4px; margin-bottom:6px;">
-        <button id="btn-tex-sat" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🛰️ Aerial Sat</button>
-        <button id="btn-tex-streets" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🗺️ Streets</button>
-        <button id="btn-tex-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⛰️ Topo</button>
+      <label>Base Layer:</label>
+      <div style="display:flex; gap:4px; margin-bottom:4px;">
+        <button id="btn-layer-sat" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">&#127961; Satellite</button>
+        <button id="btn-layer-street" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#128506; Street</button>
+        <button id="btn-layer-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#127956; Topo Color</button>
       </div>
 
-      <label>3D Risk & Asset Layers:</label>
-      <div style="display:flex; gap:4px; margin-bottom:6px;">
-        <button id="btn-toggle-roads" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🛣️ 3D Roads: ON</button>
-        <button id="btn-toggle-facs" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🏥 Facilities: ON</button>
+      <label>Flood Water Style:</label>
+      <div style="display:flex; gap:4px; margin-bottom:4px;">
+        <button id="btn-water-real" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">&#127754; Realistic</button>
+        <button id="btn-water-hazard" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#9888; Hazard Alert</button>
       </div>
 
-      <label>Water Visualization Mode:</label>
-      <div style="display:flex; gap:4px; margin-bottom:6px;">
-        <button id="btn-water-real" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🌊 Realistic Water</button>
-        <button id="btn-water-hazard" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⚠️ Hazard Heatmap</button>
+      <label>Camera Presets:</label>
+      <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
+        <button id="btn-cam-flyover" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#9992; Flyover</button>
+        <button id="btn-cam-topdown" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#128752; Overhead</button>
+        <button id="btn-cam-horizon" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#127749; Horizon</button>
       </div>
 
-      <label>Google Earth Camera Views:</label>
-      <div style="display:flex; gap:4px; margin-bottom:6px;">
-        <button id="btn-cam-flyover" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🦅 Flyover</button>
-        <button id="btn-cam-topdown" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🛰️ Overhead</button>
-        <button id="btn-cam-horizon" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🏙️ Horizon</button>
-        <button id="btn-cam-orbit" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🔄 Orbit</button>
-      </div>
+      <label>Terrain Exaggeration: <span id="exag-val" style="color:#38bdf8;">1.5x</span></label>
+      <input type="range" id="exag-slider" min="0.5" max="4.0" value="1.5" step="0.1">
 
-      <label>Atmosphere & Sky Lighting:</label>
-      <div style="display:flex; gap:4px; margin-bottom:6px;">
-        <button id="btn-sky-day" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">☀️ Daylight Sky</button>
-        <button id="btn-sky-dark" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">🌙 Dark Tactical</button>
-      </div>
+      <label style="margin-top:4px;">Flood Water Opacity: <span id="water-opac-val" style="color:#38bdf8;">85%</span></label>
+      <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.85" step="0.05">
 
-      <label>
-        Vertical Terrain Exaggeration
-        <span id="exag-val" style="color:#38bdf8;">0.45x (Realistic)</span>
-      </label>
-      <input type="range" id="exag-slider" min="0.1" max="2.0" value="0.45" step="0.05">
+      <label style="margin-top:4px;">Water Height Scale: <span id="water-height-val" style="color:#38bdf8;">120x</span></label>
+      <input type="range" id="water-height-slider" min="20" max="400" value="120" step="10">
 
-      <label style="margin-top:4px;">
-        Flood Water Transparency
-        <span id="water-opac-val" style="color:#38bdf8;">82%</span>
-      </label>
-      <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.82" step="0.05">
-
-      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:6px;">Reset 3D Overview Camera</button>
+      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:4px;">Reset Camera</button>
     </div>
 
-    <!-- Vehicle Class Selector (2D Mode) -->
+    <!-- Vehicle Selector -->
     <div class="card" id="card-vehicle-select">
-      <div class="card-title">Vehicle Clearance & Passability</div>
+      <div class="card-title">Vehicle Clearance &amp; Passability</div>
       <select id="vehicle-select">
-        <option value="emergency" selected>Ambulance & Fire Rescue (45 cm)</option>
+        <option value="emergency" selected>Ambulance &amp; Fire Rescue (45 cm)</option>
         <option value="sedan">Passenger Sedan (20 cm)</option>
         <option value="suv">High-Clearance SUV (35 cm)</option>
         <option value="truck">Heavy Commercial Truck (50 cm)</option>
@@ -412,14 +169,12 @@
       </select>
     </div>
 
-    <!-- Emergency Routing Tool (2D Mode) -->
+    <!-- Routing Tool -->
     <div class="card" id="card-routing-tool">
       <div class="card-title">Flood-Aware Emergency Route</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe
-        Dijkstra routing avoiding submerged roads.</p>
+      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe Dijkstra routing avoiding submerged roads.</p>
       <button id="btn-route-tool" class="btn-primary">Enable Click-to-Route</button>
-      <div id="route-info"
-        style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
+      <div id="route-info" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
         <div><strong>Travel Time:</strong> <span id="route-time">--</span></div>
         <div><strong>Corridor Distance:</strong> <span id="route-dist">--</span></div>
         <div style="color:#10b981; font-weight:600; margin-top:2px;">Safe Dijkstra Path Active</div>
@@ -429,14 +184,12 @@
     <!-- Planning Sandbox -->
     <div class="card">
       <div class="card-title">Planning Sandbox (What-If)</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate
-        delta reduction impact.</p>
+      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate delta reduction impact.</p>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button id="btn-plan-drain" class="btn-secondary">Excavate Retention Pond (-2.0m)</button>
         <button id="btn-plan-barrier" class="btn-secondary">Construct Perimeter Flood Wall (+1.5m)</button>
       </div>
-      <div id="plan-diff-card"
-        style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
+      <div id="plan-diff-card" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
         <div><strong>Area Spared:</strong> <span id="diff-area">--</span> ha</div>
         <div><strong>Flood Reduction:</strong> <span id="diff-pct">--</span>%</div>
         <div><strong>Max Depth Saved:</strong> <span id="diff-depth">--</span> m</div>
@@ -445,51 +198,58 @@
 
     <!-- Legend -->
     <div class="card">
-      <div class="card-title">Map & 3D Legend</div>
+      <div class="card-title">Map &amp; 3D Legend</div>
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#0284c7;"></div>Flood Water Surface (3D Volume)
-        </div>
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#10b981;"></div>Passable Road / Low Ground
-        </div>
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded Road (10-30cm)
-        </div>
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)
-        </div>
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility
-        </div>
-        <div class="legend-row">
-          <div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by
-          Floods)
-        </div>
+        <div class="legend-row"><div class="legend-dot" style="background:linear-gradient(to right,#06b6d4,#1d4ed8);"></div>Flood Water (depth-graded)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable &amp; Low Risk Road</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded (Water Depth 10-30cm)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by Floods)</div>
       </div>
     </div>
-  </div>
+  </div><!-- /sidebar -->
 
   <div id="view-container">
-    <!-- 2D Leaflet Container -->
+    <!-- 2D Leaflet Map -->
     <div id="map"></div>
 
-    <!-- 3D Three.js Container -->
-    <div id="three-container"></div>
+    <!-- 3D GIS MapLibre Container -->
+    <div id="gis3d-container"></div>
 
-    <!-- 3D HUD Tooltip -->
+    <!-- 3D HUD -->
     <div id="hud-3d">
-      <div class="hud-title">3D Terrain Inspector</div>
-      <div><strong>Elevation:</strong> <span id="hud-elev">--</span> m</div>
+      <div class="hud-title">&#127757; GIS 3D Terrain Inspector</div>
+      <div><strong>Elevation:</strong> <span id="hud-elev">--</span> m ASL</div>
       <div><strong>Water Depth:</strong> <span id="hud-depth">--</span> m</div>
-      <div><strong>Surface Water Level:</strong> <span id="hud-wse">--</span> m</div>
+      <div><strong>Water Surface:</strong> <span id="hud-wse">--</span></div>
       <div><strong>Status:</strong> <span id="hud-status" style="color:#10b981;">Dry Ground</span></div>
-      <p style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">Left-drag: Rotate | Right-drag: Pan | Scroll: Zoom</p>
+      <div style="margin-top:4px; padding:6px; background:#1e293b; border-radius:5px; font-size:0.7rem; color:#94a3b8;">
+        <div>&#128073; Hover over terrain to inspect</div>
+        <div>&#128073; Mouse-drag: Rotate &amp; Pan</div>
+        <div>&#128073; Scroll: Zoom In/Out</div>
+      </div>
+    </div>
+
+    <!-- Depth Legend -->
+    <div id="depth-legend">
+      <div style="font-weight:600; color:#38bdf8; font-size:0.75rem;">&#127754; Flood Depth</div>
+      <div class="bar"></div>
+      <div class="labels"><span>0 cm</span><span>15 cm</span><span>30 cm</span><span>60 cm</span><span>90+ cm</span></div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="gis3d-loading">
+      <div class="spinner"></div>
+      <div>Loading GIS Terrain &amp; Flood Layers...</div>
     </div>
   </div>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- MapLibre GL JS v4 -->
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.5.2/dist/maplibre-gl.js"></script>
+
   <script>
     // ==========================================
     // 2D LEAFLET MAP SETUP
@@ -498,24 +258,21 @@
     L.control.zoom({ position: 'topright' }).addTo(map);
 
     const darkLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-      maxZoom: 19
+      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 19
     }).addTo(map);
 
     const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19
+      attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
     });
 
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS',
-      maxZoom: 19
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS', maxZoom: 19
     });
 
     L.control.layers({
-      "Dark Canvas (No Key)": darkLayer,
+      "Dark Canvas (Esri)": darkLayer,
       "Street Map (OSM)": osmLayer,
-      "Satellite Imagery": satLayer
+      "Satellite Imagery (Esri)": satLayer
     }, null, { position: 'topright' }).addTo(map);
 
     let roadLayer = L.geoJSON(null).addTo(map);
@@ -530,19 +287,10 @@
       const vClass = document.getElementById('vehicle-select').value;
       const passable = feature.properties[`passable_${vClass}`];
       const danger = feature.properties.danger_score || 0;
-
-      let color = '#10b981';
-      let weight = 2.0;
-
-      if (!passable) {
-        color = '#ef4444';
-        weight = 3.5;
-      } else if (danger > 0.3) {
-        color = '#f59e0b';
-        weight = 2.8;
-      }
-
-      return { color: color, weight: weight, opacity: 0.85 };
+      let color = '#10b981', weight = 2.0;
+      if (!passable) { color = '#ef4444'; weight = 3.5; }
+      else if (danger > 0.3) { color = '#f59e0b'; weight = 2.8; }
+      return { color, weight, opacity: 0.85 };
     }
 
     let currentRoadRiskGeoJSON = null;
@@ -558,27 +306,15 @@
         roadLayer.clearLayers();
         roadLayer.addData(data);
         roadLayer.setStyle(styleRoad);
-
         roadLayer.eachLayer(layer => {
           const p = layer.feature.properties;
-          layer.bindPopup(`
-            <strong>${p.name || p.highway || 'Road Segment'}</strong><br/>
-            Max Depth: ${(p.max_depth || 0).toFixed(2)} m<br/>
-            Danger Score: ${(p.danger_score || 0).toFixed(2)}<br/>
-            Passable (${vClass}): <strong>${p[`passable_${vClass}`] ? 'YES' : 'NO (Blocked)'}</strong>
-          `);
+          layer.bindPopup(`<strong>${p.name || p.highway || 'Road Segment'}</strong><br/>Max Depth: ${(p.max_depth||0).toFixed(2)} m<br/>Danger Score: ${(p.danger_score||0).toFixed(2)}<br/>Passable (${vClass}): <strong>${p[`passable_${vClass}`] ? 'YES' : 'NO (Blocked)'}</strong>`);
         });
-
         const total = data.features.length;
         const impassable = data.features.filter(f => !f.properties[`passable_${vClass}`]).length;
         document.getElementById('stat-roads').innerText = `${Math.round((impassable / Math.max(1, total)) * 100)}%`;
-
-        if (is3DInitialized) {
-          update3DRoadNetwork();
-        }
-      } catch (e) {
-        console.error("Road risk fetch failed:", e);
-      }
+        if (is3DInitialized) update3DGISLayers();
+      } catch (e) { console.error("Road risk fetch failed:", e); }
     }
 
     async function loadFacilities() {
@@ -589,36 +325,22 @@
         if (!res.ok) return;
         const data = await res.json();
         facilityLayer.clearLayers();
-
         let isolatedCount = 0;
         data.features.forEach(f => {
           const p = f.properties;
           const coords = f.geometry.coordinates;
           const isIso = p.is_isolated;
           if (isIso) isolatedCount++;
-
           const marker = L.circleMarker([coords[1], coords[0]], {
-            radius: isIso ? 8 : 6,
-            fillColor: isIso ? '#ef4444' : '#06b6d4',
-            color: '#ffffff',
-            weight: 1.5,
-            opacity: 1,
-            fillOpacity: 0.9
+            radius: isIso ? 8 : 6, fillColor: isIso ? '#ef4444' : '#06b6d4',
+            color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 0.9
           });
-
-          marker.bindPopup(`
-            <strong>${p.name || 'Emergency Facility'}</strong><br/>
-            Amenity: ${p.amenity || 'Facility'}<br/>
-            Access Status: <strong style="color:${isIso ? '#ef4444' : '#10b981'}">${isIso ? 'CUT OFF / ISOLATED' : 'Accessible'}</strong><br/>
-            Access Time: ${isIso ? 'Infinity (Blocked)' : Math.round(p.access_time_sec / 60) + ' min'}
-          `);
+          marker.bindPopup(`<strong>${p.name || 'Emergency Facility'}</strong><br/>Amenity: ${p.amenity || 'Facility'}<br/>Access: <strong style="color:${isIso?'#ef4444':'#10b981'}">${isIso ? 'CUT OFF / ISOLATED' : 'Accessible'}</strong><br/>Time: ${isIso ? 'Infinity (Blocked)' : Math.round(p.access_time_sec/60) + ' min'}`);
           facilityLayer.addLayer(marker);
         });
-
         document.getElementById('stat-isolated').innerText = `${isolatedCount} / ${data.features.length}`;
-      } catch (e) {
-        console.error("Facility fetch failed:", e);
-      }
+        if (is3DInitialized) update3DFacilityMarkers(data.features);
+      } catch (e) { console.error("Facility fetch failed:", e); }
     }
 
     async function loadIsochrones() {
@@ -630,657 +352,404 @@
         isochroneLayer.addData(data);
         isochroneLayer.setStyle(f => ({
           color: f.properties.cutoff_sec === 300 ? '#10b981' : (f.properties.cutoff_sec === 600 ? '#38bdf8' : '#818cf8'),
-          weight: 2,
-          dashArray: '4, 4',
-          fillOpacity: 0.08
+          weight: 2, dashArray: '4, 4', fillOpacity: 0.08
         }));
-      } catch (e) {
-        console.error("Isochrone fetch failed:", e);
-      }
+      } catch (e) { console.error("Isochrone fetch failed:", e); }
     }
 
     // ==========================================
-    // 3D THREE.JS DIGITAL TWIN ENGINE (GOOGLE EARTH STYLE)
+    // 3D GIS ENGINE — MapLibre GL JS v4
+    // Study area WGS84: [76.92951, 8.48478, 76.97058, 8.52526]
+    // Centre: [76.9500, 8.5050]
     // ==========================================
-    let threeScene, threeCamera, threeRenderer, threeControls;
-    let terrainMesh, waterMesh, skirtMesh, facilityMarkersGroup;
-    let ambientLight, hemiLight, dirLight;
-    let terrain3DData = null;
+    let gisMap = null;
     let is3DInitialized = false;
+    let terrain3DData = null;
+    let gis3dMarkers = [];
     let isPlayingSimulation = false;
     let simInterval = null;
-    let satTexture = null, streetsTexture = null, activeTextureMode = 'sat';
-    let waterVisualMode = 'realistic'; // 'realistic' | 'hazard'
-    let skyAtmosphereMode = 'daylight'; // 'daylight' | 'dark'
-    let wetVertexIndices = [];
-    let wetBaseHeights = [];
-    let waterWavePhase = 0;
+    let waterVisualMode = 'realistic';
+    let activeBaseLayer = 'sat';
 
-    function setAtmosphere(mode) {
-      skyAtmosphereMode = mode;
-      const btnDay = document.getElementById('btn-sky-day');
-      const btnDark = document.getElementById('btn-sky-dark');
-      if (btnDay && btnDark) {
-        btnDay.className = mode === 'daylight' ? 'btn-primary' : 'btn-secondary';
-        btnDark.className = mode === 'dark' ? 'btn-primary' : 'btn-secondary';
-      }
-      if (!threeScene) return;
-      if (mode === 'daylight') {
-        threeScene.background = new THREE.Color(0xbfe0ff); // Google Earth soft sky blue
-        threeScene.fog = new THREE.FogExp2(0xbfe0ff, 0.0006);
-        if (ambientLight) ambientLight.intensity = 0.95;
-        if (dirLight) {
-          dirLight.intensity = 1.35;
-          dirLight.color.setHex(0xfffaed);
-        }
-        if (hemiLight) {
-          hemiLight.color.setHex(0xe0f2fe);
-          hemiLight.groundColor.setHex(0x334155);
-          hemiLight.intensity = 0.65;
-        }
-      } else {
-        threeScene.background = new THREE.Color(0x0b132b); // Dark tactical
-        threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0008);
-        if (ambientLight) ambientLight.intensity = 0.65;
-        if (dirLight) {
-          dirLight.intensity = 0.95;
-          dirLight.color.setHex(0xfffbeb);
-        }
-        if (hemiLight) {
-          hemiLight.color.setHex(0x38bdf8);
-          hemiLight.groundColor.setHex(0x0f172a);
-          hemiLight.intensity = 0.4;
-        }
-      }
-    }
-
-    function createOrUpdateSkirt() {
-      if (!terrain3DData) return;
-      const W = terrain3DData.width;
-      const H = terrain3DData.height;
-      const elev = terrain3DData.elevation;
-      const exag = parseFloat(document.getElementById('exag-slider').value);
-      const meshSize = 500;
-      const yBase = -18.0;
-
-      // Clockwise perimeter path
-      const perimeter = [];
-      for (let c = 0; c < W; c++) perimeter.push([0, c]);
-      for (let r = 1; r < H; r++) perimeter.push([r, W - 1]);
-      for (let c = W - 2; c >= 0; c--) perimeter.push([H - 1, c]);
-      for (let r = H - 2; r >= 1; r--) perimeter.push([r, 0]);
-
-      const numPts = perimeter.length;
-      const positions = new Float32Array((numPts * 6 + 6) * 3);
-      let ptr = 0;
-
-      for (let i = 0; i < numPts; i++) {
-        const next_i = (i + 1) % numPts;
-        const [r1, c1] = perimeter[i];
-        const [r2, c2] = perimeter[next_i];
-
-        const x1 = ((c1 / (W - 1)) - 0.5) * meshSize;
-        const z1 = ((r1 / (H - 1)) - 0.5) * meshSize;
-        const y1 = elev[r1][c1] * exag;
-
-        const x2 = ((c2 / (W - 1)) - 0.5) * meshSize;
-        const z2 = ((r2 / (H - 1)) - 0.5) * meshSize;
-        const y2 = elev[r2][c2] * exag;
-
-        // Quad triangle 1
-        positions[ptr++] = x1; positions[ptr++] = y1; positions[ptr++] = z1;
-        positions[ptr++] = x1; positions[ptr++] = yBase; positions[ptr++] = z1;
-        positions[ptr++] = x2; positions[ptr++] = y2; positions[ptr++] = z2;
-
-        // Quad triangle 2
-        positions[ptr++] = x2; positions[ptr++] = y2; positions[ptr++] = z2;
-        positions[ptr++] = x1; positions[ptr++] = yBase; positions[ptr++] = z1;
-        positions[ptr++] = x2; positions[ptr++] = yBase; positions[ptr++] = z2;
-      }
-
-      // Bottom diorama cap
-      const h2 = meshSize / 2;
-      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = -h2;
-      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = h2;
-      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = -h2;
-
-      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = -h2;
-      positions[ptr++] = -h2; positions[ptr++] = yBase; positions[ptr++] = h2;
-      positions[ptr++] = h2;  positions[ptr++] = yBase; positions[ptr++] = h2;
-
-      if (!skirtMesh) {
-        const skirtGeo = new THREE.BufferGeometry();
-        skirtGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        skirtGeo.computeVertexNormals();
-        const skirtMat = new THREE.MeshStandardMaterial({
-          color: 0x1e293b,
-          roughness: 0.88,
-          metalness: 0.12,
-          side: THREE.DoubleSide
-        });
-        skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
-        threeScene.add(skirtMesh);
-      } else {
-        skirtMesh.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        skirtMesh.geometry.attributes.position.needsUpdate = true;
-        skirtMesh.geometry.computeVertexNormals();
-      }
-    }
+    // Study area constants
+    const STUDY_BBOX = [76.92951, 8.48478, 76.97058, 8.52526];
+    const STUDY_CENTER = [76.9500, 8.5050];
 
     async function init3DDigitalTwin(forceRefresh = false) {
       if (is3DInitialized && !forceRefresh) return;
-      if (is3DInitialized && forceRefresh) {
+
+      const container = document.getElementById('gis3d-container');
+      const loading = document.getElementById('gis3d-loading');
+      loading.style.display = 'flex';
+
+      // Fetch terrain+flood data
+      try {
         const resp = await fetch('/api/terrain/3d');
-        if (resp.ok) {
-          terrain3DData = await resp.json();
-          update3DWaterSurface();
-        }
+        if (!resp.ok) throw new Error('terrain/3d unavailable');
+        terrain3DData = await resp.json();
+      } catch (err) {
+        loading.style.display = 'none';
+        alert('3D terrain data not available: ' + err);
         return;
       }
-      const container = document.getElementById('three-container');
 
-      // Fetch 3D data from FastAPI endpoint
-      const resp = await fetch('/api/terrain/3d');
-      if (!resp.ok) {
-        alert("3D terrain data not available.");
+      if (is3DInitialized && forceRefresh) {
+        // Just refresh the flood water layer
+        loading.style.display = 'none';
+        update3DGISLayers();
         return;
       }
-      terrain3DData = await resp.json();
 
+      // Build the MapLibre GL style
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+
+      gisMap = new maplibregl.Map({
+        container: container,
+        style: buildMapStyle('sat'),
+        center: STUDY_CENTER,
+        zoom: 13.5,
+        pitch: 60,
+        bearing: -20,
+        antialias: true,
+        maxZoom: 18
+      });
+
+      gisMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+
+      gisMap.on('load', () => {
+        // Add Mapzen terrarium terrain DEM
+        gisMap.addSource('dem-terrain', {
+          type: 'raster-dem',
+          tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+          tileSize: 256,
+          maxzoom: 14,
+          encoding: 'terrarium'
+        });
+
+        // Set 3D terrain
+        gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+
+        // Sky layer for atmosphere
+        gisMap.setFog({
+          range: [0.5, 10],
+          color: '#a8c8e8',
+          'horizon-blend': 0.1,
+          'high-color': '#245bde',
+          'space-color': '#000000',
+          'star-intensity': 0.1
+        });
+
+        // Add all GIS data layers
+        addFloodWaterSource();
+        addRoadNetworkSource();
+        is3DInitialized = true;
+
+        // Update with current data
+        update3DGISLayers();
+        loading.style.display = 'none';
+        document.getElementById('depth-legend').style.display = 'flex';
+      });
+
+      // Mouse hover inspector
+      gisMap.on('mousemove', (e) => {
+        if (!terrain3DData) return;
+        const lng = e.lngLat.lng;
+        const lat = e.lngLat.lat;
+        const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+        const W = terrain3DData.width;
+        const H = terrain3DData.height;
+        const c = Math.round(((lng - minLon) / (maxLon - minLon)) * (W - 1));
+        const r = Math.round(((lat - minLat) / (maxLat - minLat)) * (H - 1));
+        if (c < 0 || c >= W || r < 0 || r >= H) return;
+        const rFlipped = H - 1 - r;  // flip row: API returns top-down
+        const elev = terrain3DData.elevation[rFlipped] ? terrain3DData.elevation[rFlipped][c] : 0;
+        const elevAbsolute = (elev + (terrain3DData.min_elevation_m || 0)).toFixed(1);
+        const curStep = parseInt(document.getElementById('time-slider').value);
+        const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
+        const d = depths[rFlipped] ? (depths[rFlipped][c] || 0) : 0;
+        document.getElementById('hud-elev').innerText = elevAbsolute;
+        document.getElementById('hud-depth').innerText = d.toFixed(2);
+        document.getElementById('hud-wse').innerText = d > 0.04 ? `${(parseFloat(elevAbsolute) + d).toFixed(2)} m` : 'N/A';
+        const st = document.getElementById('hud-status');
+        if (d >= 0.60) { st.innerText = `Catastrophic (${d.toFixed(2)} m)`; st.style.color = '#7c3aed'; }
+        else if (d >= 0.30) { st.innerText = `High Flood (${d.toFixed(2)} m)`; st.style.color = '#ef4444'; }
+        else if (d >= 0.15) { st.innerText = `Moderate (${d.toFixed(2)} m)`; st.style.color = '#f97316'; }
+        else if (d > 0.04) { st.innerText = `Shallow (${d.toFixed(2)} m)`; st.style.color = '#f59e0b'; }
+        else { st.innerText = 'Dry Ground'; st.style.color = '#10b981'; }
+      });
+    }
+
+    function buildMapStyle(baseLayer) {
+      // Choose tile source based on mode
+      const satTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      const osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+      const topoTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
+
+      let bgTile, bgAttr;
+      if (baseLayer === 'sat') { bgTile = satTiles; bgAttr = '© Esri World Imagery'; }
+      else if (baseLayer === 'street') { bgTile = osmTiles; bgAttr = '© OpenStreetMap'; }
+      else { bgTile = topoTiles; bgAttr = '© Esri Topo'; }
+
+      return {
+        version: 8,
+        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+        sources: {
+          'raster-base': {
+            type: 'raster',
+            tiles: [bgTile],
+            tileSize: 256,
+            attribution: bgAttr,
+            maxzoom: 19
+          }
+        },
+        layers: [
+          { id: 'background', type: 'background', paint: { 'background-color': '#0b1322' } },
+          { id: 'raster-base-layer', type: 'raster', source: 'raster-base', paint: { 'raster-opacity': 1.0 } }
+        ]
+      };
+    }
+
+    function addFloodWaterSource() {
+      if (!terrain3DData || !gisMap) return;
+
+      // Build flood polygon GeoJSON from depth_series grid
+      const curStep = parseInt(document.getElementById('time-slider').value);
+      const floodGeoJSON = buildFloodGeoJSON(curStep);
+
+      if (gisMap.getSource('flood-water')) {
+        gisMap.getSource('flood-water').setData(floodGeoJSON);
+      } else {
+        gisMap.addSource('flood-water', { type: 'geojson', data: floodGeoJSON });
+        gisMap.addLayer({
+          id: 'flood-extrusion',
+          type: 'fill-extrusion',
+          source: 'flood-water',
+          paint: {
+            'fill-extrusion-color': [
+              'interpolate', ['linear'], ['get', 'depth'],
+              0.04, '#06b6d4',
+              0.15, '#0ea5e9',
+              0.30, '#f59e0b',
+              0.60, '#ef4444',
+              0.90, '#7c3aed'
+            ],
+            'fill-extrusion-height': ['get', 'extruded_height'],
+            'fill-extrusion-base': ['get', 'base_height'],
+            'fill-extrusion-opacity': parseFloat(document.getElementById('water-opac-slider').value),
+            'fill-extrusion-flood-light-intensity': 0.0
+          }
+        });
+        // Also add a flat water surface shimmer for shallow cells
+        gisMap.addLayer({
+          id: 'flood-fill',
+          type: 'fill',
+          source: 'flood-water',
+          filter: ['<', ['get', 'depth'], 0.10],
+          paint: {
+            'fill-color': '#06b6d4',
+            'fill-opacity': 0.35
+          }
+        });
+      }
+    }
+
+    function buildFloodGeoJSON(timeStep) {
+      if (!terrain3DData) return { type: 'FeatureCollection', features: [] };
       const W = terrain3DData.width;
       const H = terrain3DData.height;
       const elev = terrain3DData.elevation;
-      const exag = parseFloat(document.getElementById('exag-slider').value);
-
-      // Three.js Scene Setup
-      threeScene = new THREE.Scene();
-      const aspect = container.clientWidth / container.clientHeight;
-      threeCamera = new THREE.PerspectiveCamera(42, aspect, 1, 3500);
-      threeCamera.position.set(0, 220, 320);
-
-      threeRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      threeRenderer.setSize(container.clientWidth, container.clientHeight);
-      threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      threeRenderer.shadowMap.enabled = true;
-      threeRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      threeRenderer.outputEncoding = THREE.sRGBEncoding;
-      container.appendChild(threeRenderer.domElement);
-
-      threeControls = new THREE.OrbitControls(threeCamera, threeRenderer.domElement);
-      threeControls.enableDamping = true;
-      threeControls.dampingFactor = 0.05;
-      threeControls.maxPolarAngle = Math.PI / 2.05; // Prevent dipping beneath ground
-      threeControls.target.set(0, 15, 0);
-
-      // Lighting - Optimized for Google Earth daylight atmosphere
-      ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
-      threeScene.add(ambientLight);
-
-      hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.65);
-      threeScene.add(hemiLight);
-
-      dirLight = new THREE.DirectionalLight(0xfffaed, 1.35);
-      dirLight.position.set(220, 450, 260);
-      dirLight.castShadow = true;
-      dirLight.shadow.mapSize.width = 2048;
-      dirLight.shadow.mapSize.height = 2048;
-      threeScene.add(dirLight);
-
-      setAtmosphere(skyAtmosphereMode);
-
-      // Texture Loader for Satellite & Streets (2048x2048 Anisotropic Ultra-HD)
-      const texLoader = new THREE.TextureLoader();
-      const maxAniso = threeRenderer.capabilities.getMaxAnisotropy();
-
-      satTexture = texLoader.load('/static/satellite_texture.png');
-      satTexture.encoding = THREE.sRGBEncoding;
-      satTexture.anisotropy = maxAniso;
-      satTexture.generateMipmaps = true;
-      satTexture.minFilter = THREE.LinearMipmapLinearFilter;
-      satTexture.magFilter = THREE.LinearFilter;
-
-      streetsTexture = texLoader.load('/static/streets_texture.png');
-      streetsTexture.encoding = THREE.sRGBEncoding;
-      streetsTexture.anisotropy = maxAniso;
-      streetsTexture.generateMipmaps = true;
-      streetsTexture.minFilter = THREE.LinearMipmapLinearFilter;
-      streetsTexture.magFilter = THREE.LinearFilter;
-
-      // Terrain Mesh Construction
-      const meshSize = 500;
-      const terrainGeo = new THREE.PlaneGeometry(meshSize, meshSize, W - 1, H - 1);
-      terrainGeo.rotateX(-Math.PI / 2);
-
-      const tPositions = terrainGeo.attributes.position.array;
-      const tColors = new Float32Array(tPositions.length);
-      const maxRelElev = Math.max(1, terrain3DData.max_elevation_m - terrain3DData.min_elevation_m);
+      const minElev = terrain3DData.min_elevation_m || 0;
+      const depths = terrain3DData.depth_series[timeStep] || terrain3DData.depth_series[0];
+      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+      const dLon = (maxLon - minLon) / W;
+      const dLat = (maxLat - minLat) / H;
+      const heightScale = parseFloat(document.getElementById('water-height-slider').value);
+      const features = [];
 
       for (let r = 0; r < H; r++) {
         for (let c = 0; c < W; c++) {
-          const idx = (r * W + c) * 3;
-          const e = elev[r][c];
-          tPositions[idx + 1] = e * exag; // Y is elevation
+          const rFlipped = H - 1 - r;
+          const d = depths[r] ? (depths[r][c] || 0) : 0;
+          if (d < 0.04) continue;
+          const lon0 = minLon + c * dLon;
+          const lat0 = minLat + rFlipped * dLat;
+          const lon1 = lon0 + dLon;
+          const lat1 = lat0 + dLat;
+          const groundElev = elev[r] ? (elev[r][c] || 0) : 0;
+          const groundAbsolute = groundElev + minElev;
+          const baseH = groundAbsolute;
+          const topH = groundAbsolute + d * heightScale;
 
-          // Topographic gradient fallback
-          const ratio = Math.min(1.0, e / maxRelElev);
-          tColors[idx] = 0.15 + ratio * 0.35;
-          tColors[idx + 1] = 0.35 + ratio * 0.25;
-          tColors[idx + 2] = 0.20 + ratio * 0.25;
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Polygon', coordinates: [[[lon0, lat0],[lon1, lat0],[lon1, lat1],[lon0, lat1],[lon0, lat0]]] },
+            properties: { depth: d, base_height: baseH, extruded_height: topH }
+          });
         }
       }
 
-      terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
-      terrainGeo.computeVertexNormals();
-
-      const terrainMat = new THREE.MeshStandardMaterial({
-        map: satTexture,
-        roughness: 0.78,
-        metalness: 0.05,
-        flatShading: false,
-      });
-      terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-      terrainMesh.receiveShadow = true;
-      threeScene.add(terrainMesh);
-
-      // Construct Geological Skirt Pedestal
-      createOrUpdateSkirt();
-
-      // Realistic Water Volume Surface Construction
-      const waterGeo = new THREE.PlaneGeometry(meshSize, meshSize, W - 1, H - 1);
-      waterGeo.rotateX(-Math.PI / 2);
-
-      const wColors = new Float32Array(W * H * 3);
-      waterGeo.setAttribute('color', new THREE.BufferAttribute(wColors, 3));
-
-      const waterMat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.08,
-        metalness: 0.45,
-        transparent: true,
-        opacity: parseFloat(document.getElementById('water-opac-slider').value),
-        depthWrite: false,
-      });
-      waterMesh = new THREE.Mesh(waterGeo, waterMat);
-      threeScene.add(waterMesh);
-
-      // Google Earth Style 3D Facility Landmark Pins with Vertical Beacons
-      facilityMarkersGroup = new THREE.Group();
-      const stemGeo = new THREE.CylinderGeometry(0.5, 0.5, 12, 8);
-      const stemMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 });
-      const pinHeadGeo = new THREE.SphereGeometry(3.0, 16, 16);
-
-      (terrain3DData.facilities || []).forEach(fac => {
-        const facGroup = new THREE.Group();
-        const gx = ((fac.col / (W - 1)) - 0.5) * meshSize;
-        const gz = ((fac.row / (H - 1)) - 0.5) * meshSize;
-        const gy = fac.elev * exag;
-
-        // Vertical beacon stem
-        const stem = new THREE.Mesh(stemGeo, stemMat);
-        stem.position.y = 6.0;
-        facGroup.add(stem);
-
-        // Glowing pin head
-        const headMat = new THREE.MeshStandardMaterial({
-          color: 0x00f0ff,
-          emissive: 0x0284c7,
-          emissiveIntensity: 0.6,
-          roughness: 0.2,
-          metalness: 0.8
-        });
-        const head = new THREE.Mesh(pinHeadGeo, headMat);
-        head.position.y = 12.0;
-        facGroup.add(head);
-
-        facGroup.position.set(gx, gy, gz);
-        facGroup.userData = fac;
-        facilityMarkersGroup.add(facGroup);
-      });
-      threeScene.add(facilityMarkersGroup);
-
-      // Render 3D road network draped on terrain
-      if (currentRoadRiskGeoJSON) {
-        update3DRoadNetwork();
-      } else {
-        loadRoadRisk().then(() => {
-          if (is3DInitialized) update3DRoadNetwork();
-        });
-      }
-
-      // Update water for initial time step
-      update3DWaterSurface();
-
-      // Window resize handler
-      window.addEventListener('resize', on3DResize);
-
-      // Raycaster for 3D mouse inspection
-      const raycaster = new THREE.Raycaster();
-      const mouse = new THREE.Vector2();
-
-      container.addEventListener('mousemove', e => {
-        const rect = container.getBoundingClientRect();
-        mouse.x = ((e.clientX - rect.left) / container.clientWidth) * 2 - 1;
-        mouse.y = -((e.clientY - rect.top) / container.clientHeight) * 2 + 1;
-
-        raycaster.setFromCamera(mouse, threeCamera);
-        const intersects = raycaster.intersectObject(terrainMesh);
-        if (intersects.length > 0) {
-          const pt = intersects[0].point;
-          // Convert from 3D space [-250, 250] to grid [0, W-1], [0, H-1]
-          const c = Math.min(W - 1, Math.max(0, Math.round(((pt.x / meshSize) + 0.5) * (W - 1))));
-          const r = Math.min(H - 1, Math.max(0, Math.round(((pt.z / meshSize) + 0.5) * (H - 1))));
-
-          const elevM = (elev[r][c] + terrain3DData.min_elevation_m).toFixed(1);
-          const curStep = parseInt(document.getElementById('time-slider').value);
-          const depths = terrain3DData.depth_series[curStep] || [];
-          const dVal = parseFloat(depths[r] ? depths[r][c] : 0.0);
-          const wseM = (parseFloat(elevM) + dVal).toFixed(2);
-
-          document.getElementById('hud-elev').innerText = elevM;
-          document.getElementById('hud-depth').innerText = dVal.toFixed(2);
-          document.getElementById('hud-wse').innerText = dVal > 0.04 ? `${wseM} m` : 'N/A';
-
-          const statusElem = document.getElementById('hud-status');
-          if (dVal >= 0.60) {
-            statusElem.innerText = `Catastrophic Inundation (${dVal.toFixed(2)} m)`;
-            statusElem.style.color = '#ef4444';
-          } else if (dVal >= 0.30) {
-            statusElem.innerText = `High Flood / Impassable (${dVal.toFixed(2)} m)`;
-            statusElem.style.color = '#f97316';
-          } else if (dVal >= 0.15) {
-            statusElem.innerText = `Moderate Flood (${dVal.toFixed(2)} m)`;
-            statusElem.style.color = '#f59e0b';
-          } else if (dVal > 0.04) {
-            statusElem.innerText = `Shallow Water (${dVal.toFixed(2)} m)`;
-            statusElem.style.color = '#38bdf8';
-          } else {
-            statusElem.innerText = 'Dry Ground (Passable)';
-            statusElem.style.color = '#10b981';
-          }
-        }
-      });
-
-      is3DInitialized = true;
-      animate3D();
+      return { type: 'FeatureCollection', features };
     }
 
-    function on3DResize() {
-      const container = document.getElementById('three-container');
-      if (!threeCamera || !threeRenderer) return;
-      threeCamera.aspect = container.clientWidth / container.clientHeight;
-      threeCamera.updateProjectionMatrix();
-      threeRenderer.setSize(container.clientWidth, container.clientHeight);
-    }
-
-    function animate3D() {
-      requestAnimationFrame(animate3D);
-      if (threeControls) threeControls.update();
-
-      // Subtle dynamic fluid wave shimmer on inundated vertices
-      if (is3DInitialized && waterMesh && wetVertexIndices.length > 0) {
-        waterWavePhase += 0.04;
-        const wPos = waterMesh.geometry.attributes.position.array;
-        const exag = parseFloat(document.getElementById('exag-slider').value);
-        const waveAmp = 0.10 * Math.min(1.0, exag);
-
-        for (let i = 0; i < wetVertexIndices.length; i++) {
-          const idx = wetVertexIndices[i];
-          const baseH = wetBaseHeights[i];
-          const wx = wPos[idx];
-          const wz = wPos[idx + 2];
-          wPos[idx + 1] = baseH + Math.sin(waterWavePhase + wx * 0.12 + wz * 0.12) * waveAmp;
-        }
-        waterMesh.geometry.attributes.position.needsUpdate = true;
-      }
-
-      if (threeRenderer && threeScene && threeCamera) {
-        threeRenderer.render(threeScene, threeCamera);
-      }
-    }
-
-    // ==========================================
-    // 3D ROAD NETWORK VECTOR DRAPING
-    // ==========================================
-    let roadsMesh = null;
-    let isRoadNetworkVisible = true;
-    let isFacilitiesVisible = true;
-    let roadSegmentsCache = null;
-
-    function buildRoadSegmentsCache() {
-      if (!currentRoadRiskGeoJSON || !terrain3DData) return;
-      const W = terrain3DData.width;
-      const H = terrain3DData.height;
-      const bbox = terrain3DData.bbox || [76.92951, 8.48478, 76.97058, 8.52526];
-      const minLon = bbox[0], minLat = bbox[1], maxLon = bbox[2], maxLat = bbox[3];
-      const meshSize = 500;
-
-      const segments = [];
-
-      (currentRoadRiskGeoJSON.features || []).forEach(feat => {
-        const geom = feat.geometry;
-        const props = feat.properties;
-        if (!geom) return;
-
-        let multiLines = [];
-        if (geom.type === 'LineString') {
-          multiLines = [geom.coordinates];
-        } else if (geom.type === 'MultiLineString') {
-          multiLines = geom.coordinates;
-        }
-
-        multiLines.forEach(coords => {
-          for (let i = 0; i < coords.length - 1; i++) {
-            const p1 = coords[i];
-            const p2 = coords[i + 1];
-
-            const x1 = ((p1[0] - minLon) / (maxLon - minLon) - 0.5) * meshSize;
-            const z1 = (0.5 - (p1[1] - minLat) / (maxLat - minLat)) * meshSize;
-            const c1 = Math.min(W - 1, Math.max(0, Math.round(((p1[0] - minLon) / (maxLon - minLon)) * (W - 1))));
-            const r1 = Math.min(H - 1, Math.max(0, Math.round((1.0 - (p1[1] - minLat) / (maxLat - minLat)) * (H - 1))));
-
-            const x2 = ((p2[0] - minLon) / (maxLon - minLon) - 0.5) * meshSize;
-            const z2 = (0.5 - (p2[1] - minLat) / (maxLat - minLat)) * meshSize;
-            const c2 = Math.min(W - 1, Math.max(0, Math.round(((p2[0] - minLon) / (maxLon - minLon)) * (W - 1))));
-            const r2 = Math.min(H - 1, Math.max(0, Math.round((1.0 - (p2[1] - minLat) / (maxLat - minLat)) * (H - 1))));
-
-            segments.push({
-              x1, z1, r1, c1,
-              x2, z2, r2, c2,
-              props
-            });
-          }
-        });
-      });
-
-      roadSegmentsCache = segments;
-    }
-
-    function update3DRoadNetwork() {
-      if (!is3DInitialized || !threeScene || !terrain3DData) return;
-      if (!currentRoadRiskGeoJSON) return;
-      if (!roadSegmentsCache) {
-        buildRoadSegmentsCache();
-      }
-      if (!roadSegmentsCache || roadSegmentsCache.length === 0) return;
-
-      const elev = terrain3DData.elevation;
-      const exag = parseFloat(document.getElementById('exag-slider').value);
+    function addRoadNetworkSource() {
+      if (!currentRoadRiskGeoJSON || !gisMap) return;
       const vClass = document.getElementById('vehicle-select').value;
-      const numSegs = roadSegmentsCache.length;
+      const roadGeoJSON = buildRoadGeoJSON(currentRoadRiskGeoJSON, vClass);
 
-      const positions = new Float32Array(numSegs * 6);
-      const colors = new Float32Array(numSegs * 6);
-
-      let pPtr = 0, cPtr = 0;
-
-      for (let i = 0; i < numSegs; i++) {
-        const seg = roadSegmentsCache[i];
-        const p = seg.props;
-
-        const passable = p['passable_' + vClass];
-        const danger = p.danger_score || 0;
-
-        let cr = 0.06, cg = 0.85, cb = 0.55; // Passable: Emerald
-        if (!passable) {
-          cr = 0.95; cg = 0.15; cb = 0.15; // Impassable: Vivid Crimson Red
-        } else if (danger > 0.3) {
-          cr = 0.96; cg = 0.65; cb = 0.08; // Degraded: Amber Yellow
-        }
-
-        const y1 = elev[seg.r1][seg.c1] * exag + 0.42;
-        const y2 = elev[seg.r2][seg.c2] * exag + 0.42;
-
-        positions[pPtr++] = seg.x1; positions[pPtr++] = y1; positions[pPtr++] = seg.z1;
-        positions[pPtr++] = seg.x2; positions[pPtr++] = y2; positions[pPtr++] = seg.z2;
-
-        colors[cPtr++] = cr; colors[cPtr++] = cg; colors[cPtr++] = cb;
-        colors[cPtr++] = cr; colors[cPtr++] = cg; colors[cPtr++] = cb;
-      }
-
-      if (!roadsMesh) {
-        const roadGeo = new THREE.BufferGeometry();
-        roadGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        roadGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-        const roadMat = new THREE.LineBasicMaterial({
-          vertexColors: true,
-          linewidth: 2.5,
-          transparent: true,
-          opacity: 0.95,
-          depthWrite: false
-        });
-
-        roadsMesh = new THREE.LineSegments(roadGeo, roadMat);
-        roadsMesh.visible = isRoadNetworkVisible;
-        threeScene.add(roadsMesh);
+      if (gisMap.getSource('roads-gis')) {
+        gisMap.getSource('roads-gis').setData(roadGeoJSON);
       } else {
-        roadsMesh.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        roadsMesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        roadsMesh.geometry.attributes.position.needsUpdate = true;
-        roadsMesh.geometry.attributes.color.needsUpdate = true;
-        roadsMesh.visible = isRoadNetworkVisible;
+        gisMap.addSource('roads-gis', { type: 'geojson', data: roadGeoJSON });
+
+        // Road casing (outline)
+        gisMap.addLayer({
+          id: 'roads-casing',
+          type: 'line',
+          source: 'roads-gis',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': '#0f172a',
+            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8],
+            'line-opacity': 0.7
+          }
+        }, 'flood-extrusion');
+
+        // Road fill colored by risk
+        gisMap.addLayer({
+          id: 'roads-risk',
+          type: 'line',
+          source: 'roads-gis',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 16, 5],
+            'line-opacity': 0.95
+          }
+        });
       }
     }
 
-    function update3DWaterSurface() {
-      if (!terrain3DData || !waterMesh) return;
-      const W = terrain3DData.width;
-      const H = terrain3DData.height;
-      const elev = terrain3DData.elevation;
-      const exag = parseFloat(document.getElementById('exag-slider').value);
+    function buildRoadGeoJSON(geoJSON, vClass) {
+      const features = (geoJSON.features || []).map(f => {
+        const p = f.properties;
+        const passable = p[`passable_${vClass}`];
+        const danger = p.danger_score || 0;
+        let color = '#10b981';
+        if (!passable) color = '#ef4444';
+        else if (danger > 0.3) color = '#f59e0b';
+        return { ...f, properties: { ...p, color } };
+      });
+      return { type: 'FeatureCollection', features };
+    }
+
+    function update3DGISLayers() {
+      if (!is3DInitialized || !gisMap || !gisMap.isStyleLoaded()) return;
       const curStep = parseInt(document.getElementById('time-slider').value);
 
-      const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
-      const wPositions = waterMesh.geometry.attributes.position.array;
-      const wColors = waterMesh.geometry.attributes.color.array;
-
-      wetVertexIndices = [];
-      wetBaseHeights = [];
-
-      for (let r = 0; r < H; r++) {
-        for (let c = 0; c < W; c++) {
-          const idx = (r * W + c) * 3;
-          const e = elev[r][c];
-          const d = depths[r] ? depths[r][c] : 0.0;
-
-          if (d >= 0.04) {
-            // True physical water elevation: ground bed + fluid depth
-            const surfaceY = (e + d) * exag + 0.12;
-            wPositions[idx + 1] = surfaceY;
-            wetVertexIndices.push(idx);
-            wetBaseHeights.push(surfaceY);
-
-            if (waterVisualMode === 'realistic') {
-              // High-fidelity natural water absorption color grading by depth
-              const ratio = Math.min(1.0, d / 0.75);
-              // Shallow crystalline cyan -> deep royal azure/navy
-              wColors[idx] = 0.10 - ratio * 0.07;     // Red
-              wColors[idx + 1] = 0.75 - ratio * 0.40; // Green
-              wColors[idx + 2] = 0.98 - ratio * 0.18; // Blue
-            } else {
-              // High-contrast emergency hazard grading
-              if (d < 0.15) {
-                wColors[idx] = 0.06; wColors[idx + 1] = 0.85; wColors[idx + 2] = 0.55; // Low risk (Emerald)
-              } else if (d < 0.30) {
-                wColors[idx] = 0.96; wColors[idx + 1] = 0.72; wColors[idx + 2] = 0.10; // Medium (Amber)
-              } else if (d < 0.60) {
-                wColors[idx] = 0.98; wColors[idx + 1] = 0.42; wColors[idx + 2] = 0.05; // High (Orange)
-              } else {
-                wColors[idx] = 0.95; wColors[idx + 1] = 0.12; wColors[idx + 2] = 0.25; // Critical (Crimson)
-              }
-            }
-          } else {
-            // Sub-surface anchor: hugs ground elevation minus 0.20m without cliff artifacts
-            wPositions[idx + 1] = (e * exag) - 0.20;
-            wColors[idx] = 0.0;
-            wColors[idx + 1] = 0.0;
-            wColors[idx + 2] = 0.0;
-          }
+      // Update flood water
+      if (gisMap.getSource('flood-water')) {
+        gisMap.getSource('flood-water').setData(buildFloodGeoJSON(curStep));
+        const opac = parseFloat(document.getElementById('water-opac-slider').value);
+        gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-opacity', opac);
+        // Update color based on water mode
+        if (waterVisualMode === 'hazard') {
+          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', [
+            'step', ['get', 'depth'],
+            '#10b981', 0.15, '#f59e0b', 0.30, '#ef4444', 0.60, '#7c3aed'
+          ]);
+        } else {
+          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', [
+            'interpolate', ['linear'], ['get', 'depth'],
+            0.04, '#06b6d4', 0.15, '#0ea5e9', 0.30, '#f59e0b', 0.60, '#ef4444', 0.90, '#7c3aed'
+          ]);
         }
       }
 
-      waterMesh.geometry.attributes.position.needsUpdate = true;
-      waterMesh.geometry.attributes.color.needsUpdate = true;
-      waterMesh.geometry.computeVertexNormals();
+      // Update roads
+      if (currentRoadRiskGeoJSON) {
+        const vClass = document.getElementById('vehicle-select').value;
+        if (gisMap.getSource('roads-gis')) {
+          gisMap.getSource('roads-gis').setData(buildRoadGeoJSON(currentRoadRiskGeoJSON, vClass));
+        } else {
+          addRoadNetworkSource();
+        }
+      }
     }
 
-    function update3DTerrainExaggeration() {
-      if (!terrain3DData || !terrainMesh) return;
-      const W = terrain3DData.width;
-      const H = terrain3DData.height;
-      const elev = terrain3DData.elevation;
-      const exag = parseFloat(document.getElementById('exag-slider').value);
-      const tPositions = terrainMesh.geometry.attributes.position.array;
+    function update3DFacilityMarkers(features) {
+      // Remove existing markers
+      gis3dMarkers.forEach(m => m.remove());
+      gis3dMarkers = [];
+      if (!gisMap || !is3DInitialized) return;
 
-      for (let r = 0; r < H; r++) {
-        for (let c = 0; c < W; c++) {
-          const idx = (r * W + c) * 3;
-          tPositions[idx + 1] = elev[r][c] * exag;
-        }
-      }
-      terrainMesh.geometry.attributes.position.needsUpdate = true;
-      terrainMesh.geometry.computeVertexNormals();
+      features.forEach(f => {
+        const p = f.properties;
+        const coords = f.geometry.coordinates;
+        const isIso = p.is_isolated;
 
-      // Update geological skirt
-      createOrUpdateSkirt();
+        const el = document.createElement('div');
+        el.style.cssText = `width:14px; height:14px; border-radius:50%; background:${isIso ? '#ef4444' : '#06b6d4'}; border:2px solid white; box-shadow:0 0 8px ${isIso ? '#ef4444' : '#06b6d4'}; cursor:pointer;`;
 
-      // Update facilities height
-      if (facilityMarkersGroup && terrain3DData.facilities) {
-        facilityMarkersGroup.children.forEach((group, idx) => {
-          const fac = terrain3DData.facilities[idx];
-          if (fac) {
-            group.position.y = fac.elev * exag;
-          }
+        const popup = new maplibregl.Popup({ offset: 12, closeButton: false })
+          .setHTML(`<div style="background:#1e293b;color:#f8fafc;padding:8px;border-radius:6px;font-size:0.8rem;"><strong>${p.name||'Emergency Facility'}</strong><br/>${p.amenity||'Facility'}<br/><span style="color:${isIso?'#ef4444':'#10b981'};font-weight:600;">${isIso?'ISOLATED':'Accessible'}</span></div>`);
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([coords[0], coords[1]])
+          .setPopup(popup)
+          .addTo(gisMap);
+        gis3dMarkers.push(marker);
+      });
+    }
+
+    function switchBaseLayer(mode) {
+      activeBaseLayer = mode;
+      if (!gisMap) return;
+      // Update raster tile source
+      const satTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      const osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+      const topoTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
+      const tileMap = { sat: satTiles, street: osmTiles, topo: topoTiles };
+      if (gisMap.getSource('raster-base')) {
+        // Update tiles - requires style reload for raster sources
+        gisMap.setStyle(buildMapStyle(mode));
+        gisMap.once('style.load', () => {
+          gisMap.addSource('dem-terrain', {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            tileSize: 256, maxzoom: 14, encoding: 'terrarium'
+          });
+          const exag = parseFloat(document.getElementById('exag-slider').value);
+          gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+          gisMap.setFog({ range: [0.5, 10], color: '#a8c8e8', 'horizon-blend': 0.1, 'high-color': '#245bde', 'space-color': '#000000', 'star-intensity': 0.1 });
+          addFloodWaterSource();
+          addRoadNetworkSource();
         });
       }
-
-      // Update 3D road elevations
-      update3DRoadNetwork();
-
-      update3DWaterSurface();
+      ['btn-layer-sat','btn-layer-street','btn-layer-topo'].forEach(id => document.getElementById(id).className = 'btn-secondary');
+      document.getElementById(`btn-layer-${mode}`).className = 'btn-primary';
     }
 
     // ==========================================
-    // UI CONTROLS & EVENT LISTENERS
+    // MODE SWITCHER: 2D ↔ 3D
     // ==========================================
-
-    // Mode Switcher (2D vs 3D)
     const btn2D = document.getElementById('btn-mode-2d');
     const btn3D = document.getElementById('btn-mode-3d');
     const mapContainer = document.getElementById('map');
-    const threeContainer = document.getElementById('three-container');
+    const gis3dContainer = document.getElementById('gis3d-container');
     const hud3D = document.getElementById('hud-3d');
     const card3D = document.getElementById('card-3d-controls');
     const cardVehicle = document.getElementById('card-vehicle-select');
     const cardRouting = document.getElementById('card-routing-tool');
+    const depthLegend = document.getElementById('depth-legend');
 
     btn2D.addEventListener('click', () => {
       btn2D.classList.replace('btn-secondary', 'btn-primary');
       btn3D.classList.replace('btn-primary', 'btn-secondary');
       mapContainer.style.display = 'block';
-      threeContainer.style.display = 'none';
+      gis3dContainer.style.display = 'none';
       hud3D.style.display = 'none';
       card3D.style.display = 'none';
+      depthLegend.style.display = 'none';
       cardVehicle.style.display = 'flex';
       cardRouting.style.display = 'flex';
       map.invalidateSize();
@@ -1290,26 +759,27 @@
       btn3D.classList.replace('btn-secondary', 'btn-primary');
       btn2D.classList.replace('btn-primary', 'btn-secondary');
       mapContainer.style.display = 'none';
-      threeContainer.style.display = 'block';
+      gis3dContainer.style.display = 'block';
       hud3D.style.display = 'flex';
       card3D.style.display = 'flex';
       cardVehicle.style.display = 'flex';
       cardRouting.style.display = 'none';
-
       init3DDigitalTwin();
-      on3DResize();
+      if (gisMap) gisMap.resize();
     });
 
-    // Time Slider Event
+    // ==========================================
+    // TIME SLIDER
+    // ==========================================
     const timeSlider = document.getElementById('time-slider');
     timeSlider.addEventListener('input', e => {
       document.getElementById('time-display').innerText = `T+${e.target.value} hours`;
       loadRoadRisk();
       loadFacilities();
-      if (is3DInitialized) update3DWaterSurface();
+      if (is3DInitialized) update3DGISLayers();
     });
 
-    // 3D Play/Pause Simulation Animation
+    // Play/Pause Simulation
     const playBtn = document.getElementById('btn-play-sim');
     playBtn.addEventListener('click', () => {
       isPlayingSimulation = !isPlayingSimulation;
@@ -1323,7 +793,7 @@
           document.getElementById('time-display').innerText = `T+${cur} hours`;
           loadRoadRisk();
           loadFacilities();
-          if (is3DInitialized) update3DWaterSurface();
+          if (is3DInitialized) update3DGISLayers();
         }, 1200);
       } else {
         playBtn.innerText = '▶ Play Simulation';
@@ -1332,345 +802,194 @@
       }
     });
 
-    // 3D Texture Style Switcher
-    function setTextureMode(mode) {
-      activeTextureMode = mode;
-      const btnSat = document.getElementById('btn-tex-sat');
-      const btnStreets = document.getElementById('btn-tex-streets');
-      const btnTopo = document.getElementById('btn-tex-topo');
-
-      btnSat.className = mode === 'sat' ? 'btn-primary' : 'btn-secondary';
-      btnStreets.className = mode === 'streets' ? 'btn-primary' : 'btn-secondary';
-      btnTopo.className = mode === 'topo' ? 'btn-primary' : 'btn-secondary';
-
-      if (!terrainMesh) return;
-      if (mode === 'sat') {
-        terrainMesh.material.map = satTexture;
-        terrainMesh.material.vertexColors = false;
-      } else if (mode === 'streets') {
-        terrainMesh.material.map = streetsTexture;
-        terrainMesh.material.vertexColors = false;
-      } else {
-        terrainMesh.material.map = null;
-        terrainMesh.material.vertexColors = true;
-      }
-      terrainMesh.material.needsUpdate = true;
-    }
-
-    document.getElementById('btn-tex-sat').addEventListener('click', () => setTextureMode('sat'));
-    document.getElementById('btn-tex-streets').addEventListener('click', () => setTextureMode('streets'));
-    document.getElementById('btn-tex-topo').addEventListener('click', () => setTextureMode('topo'));
-
-    // Water Visualization Mode Switcher
-    function setWaterMode(mode) {
-      waterVisualMode = mode;
-      const btnReal = document.getElementById('btn-water-real');
-      const btnHaz = document.getElementById('btn-water-hazard');
-      if (btnReal && btnHaz) {
-        btnReal.className = mode === 'realistic' ? 'btn-primary' : 'btn-secondary';
-        btnHaz.className = mode === 'hazard' ? 'btn-primary' : 'btn-secondary';
-      }
-      update3DWaterSurface();
-    }
-
-    document.getElementById('btn-water-real').addEventListener('click', () => setWaterMode('realistic'));
-    document.getElementById('btn-water-hazard').addEventListener('click', () => setWaterMode('hazard'));
-
-    // Google Earth Camera Presets
-    document.getElementById('btn-cam-flyover').addEventListener('click', () => {
-      if (threeCamera && threeControls) {
-        threeControls.autoRotate = false;
-        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
-        threeCamera.position.set(0, 220, 320);
-        threeControls.target.set(0, 15, 0);
-        threeControls.update();
-      }
-    });
-
-    document.getElementById('btn-cam-topdown').addEventListener('click', () => {
-      if (threeCamera && threeControls) {
-        threeControls.autoRotate = false;
-        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
-        threeCamera.position.set(0, 480, 5);
-        threeControls.target.set(0, 0, 0);
-        threeControls.update();
-      }
-    });
-
-    document.getElementById('btn-cam-horizon').addEventListener('click', () => {
-      if (threeCamera && threeControls) {
-        threeControls.autoRotate = false;
-        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
-        threeCamera.position.set(0, 60, 280);
-        threeControls.target.set(0, 22, 0);
-        threeControls.update();
-      }
-    });
-
-    document.getElementById('btn-cam-orbit').addEventListener('click', () => {
-      if (threeControls) {
-        threeControls.autoRotate = !threeControls.autoRotate;
-        threeControls.autoRotateSpeed = 1.2;
-        document.getElementById('btn-cam-orbit').classList.toggle('btn-active', threeControls.autoRotate);
-      }
-    });
-
-    // Atmosphere & Sky Switcher
-    document.getElementById('btn-sky-day').addEventListener('click', () => setAtmosphere('daylight'));
-    document.getElementById('btn-sky-dark').addEventListener('click', () => setAtmosphere('dark'));
-
-    // Exaggeration Slider
+    // ==========================================
+    // 3D CONTROLS
+    // ==========================================
     document.getElementById('exag-slider').addEventListener('input', e => {
-      document.getElementById('exag-val').innerText = `${e.target.value}x`;
-      update3DTerrainExaggeration();
+      const v = parseFloat(e.target.value);
+      document.getElementById('exag-val').innerText = `${v.toFixed(1)}x`;
+      if (gisMap && is3DInitialized) {
+        gisMap.setTerrain({ source: 'dem-terrain', exaggeration: v });
+      }
     });
 
-    // Water Opacity Slider
     document.getElementById('water-opac-slider').addEventListener('input', e => {
-      const val = parseFloat(e.target.value);
-      document.getElementById('water-opac-val').innerText = `${Math.round(val * 100)}%`;
-      if (waterMesh) waterMesh.material.opacity = val;
+      const v = parseFloat(e.target.value);
+      document.getElementById('water-opac-val').innerText = `${Math.round(v * 100)}%`;
+      if (gisMap && is3DInitialized && gisMap.getLayer('flood-extrusion')) {
+        gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-opacity', v);
+      }
     });
 
-    // Reset Camera
+    document.getElementById('water-height-slider').addEventListener('input', e => {
+      const v = parseInt(e.target.value);
+      document.getElementById('water-height-val').innerText = `${v}x`;
+      if (is3DInitialized) update3DGISLayers();
+    });
+
+    // Base layer buttons
+    document.getElementById('btn-layer-sat').addEventListener('click', () => switchBaseLayer('sat'));
+    document.getElementById('btn-layer-street').addEventListener('click', () => switchBaseLayer('street'));
+    document.getElementById('btn-layer-topo').addEventListener('click', () => switchBaseLayer('topo'));
+
+    // Water mode
+    document.getElementById('btn-water-real').addEventListener('click', () => {
+      waterVisualMode = 'realistic';
+      document.getElementById('btn-water-real').className = 'btn-primary';
+      document.getElementById('btn-water-hazard').className = 'btn-secondary';
+      if (is3DInitialized) update3DGISLayers();
+    });
+    document.getElementById('btn-water-hazard').addEventListener('click', () => {
+      waterVisualMode = 'hazard';
+      document.getElementById('btn-water-hazard').className = 'btn-primary';
+      document.getElementById('btn-water-real').className = 'btn-secondary';
+      if (is3DInitialized) update3DGISLayers();
+    });
+
+    // Camera presets (MapLibre flyTo/easeTo)
+    document.getElementById('btn-cam-flyover').addEventListener('click', () => {
+      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20, duration: 1200 });
+    });
+    document.getElementById('btn-cam-topdown').addEventListener('click', () => {
+      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 14, pitch: 0, bearing: 0, duration: 1200 });
+    });
+    document.getElementById('btn-cam-horizon').addEventListener('click', () => {
+      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13, pitch: 75, bearing: 15, duration: 1200 });
+    });
     document.getElementById('btn-reset-cam').addEventListener('click', () => {
-      if (threeCamera && threeControls) {
-        threeControls.autoRotate = false;
-        document.getElementById('btn-cam-orbit').classList.remove('btn-active');
-        threeCamera.position.set(0, 220, 320);
-        threeControls.target.set(0, 15, 0);
-        threeControls.update();
-      }
+      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20, duration: 1000 });
     });
 
-    // Toggle 3D Roads Layer
-    const btnToggleRoads = document.getElementById('btn-toggle-roads');
-    if (btnToggleRoads) {
-      btnToggleRoads.addEventListener('click', () => {
-        isRoadNetworkVisible = !isRoadNetworkVisible;
-        btnToggleRoads.className = isRoadNetworkVisible ? 'btn-primary' : 'btn-secondary';
-        btnToggleRoads.innerText = isRoadNetworkVisible ? '🛣️ 3D Roads: ON' : '🛣️ 3D Roads: OFF';
-        if (roadsMesh) roadsMesh.visible = isRoadNetworkVisible;
-      });
-    }
-
-    // Toggle 3D Facilities Layer
-    const btnToggleFacs = document.getElementById('btn-toggle-facs');
-    if (btnToggleFacs) {
-      btnToggleFacs.addEventListener('click', () => {
-        isFacilitiesVisible = !isFacilitiesVisible;
-        btnToggleFacs.className = isFacilitiesVisible ? 'btn-primary' : 'btn-secondary';
-        btnToggleFacs.innerText = isFacilitiesVisible ? '🏥 Facilities: ON' : '🏥 Facilities: OFF';
-        if (facilityMarkersGroup) facilityMarkersGroup.visible = isFacilitiesVisible;
-      });
-    }
-
-    // Vehicle Select
-    document.getElementById('vehicle-select').addEventListener('change', () => {
-      loadRoadRisk();
-      loadFacilities();
-      if (is3DInitialized) {
-        update3DRoadNetwork();
-      }
-    });
-
-    // Emergency Routing Interaction (2D)
-    const routeBtn = document.getElementById('btn-route-tool');
-    routeBtn.addEventListener('click', () => {
+    // ==========================================
+    // CLICK-TO-ROUTE (2D)
+    // ==========================================
+    document.getElementById('btn-route-tool').addEventListener('click', () => {
       routeClickMode = !routeClickMode;
       routePoints = [];
-      routeLayer.clearLayers();
-      if (routeClickMode) {
-        routeBtn.classList.add('btn-active');
-        routeBtn.innerText = 'Click Map: Pick Origin';
-      } else {
-        routeBtn.classList.remove('btn-active');
-        routeBtn.innerText = 'Enable Click-to-Route';
-        document.getElementById('route-info').style.display = 'none';
-      }
+      const btn = document.getElementById('btn-route-tool');
+      btn.innerText = routeClickMode ? '🔴 Click 2 Points on Map...' : 'Enable Click-to-Route';
+      btn.className = routeClickMode ? 'btn-active btn-primary' : 'btn-primary';
+      if (!routeClickMode) routeLayer.clearLayers();
     });
 
-    map.on('click', async e => {
+    map.on('click', async (e) => {
       if (!routeClickMode) return;
-      const pt = [e.latlng.lng, e.latlng.lat];
-      routePoints.push(pt);
-
-      if (routePoints.length === 1) {
-        routeBtn.innerText = 'Click Map: Pick Destination';
-        L.circleMarker(e.latlng, { radius: 6, color: '#38bdf8' }).addTo(routeLayer);
-      } else if (routePoints.length === 2) {
-        routeBtn.innerText = 'Computing Safe Route...';
-        L.circleMarker(e.latlng, { radius: 6, color: '#10b981' }).addTo(routeLayer);
-
-        const vClass = document.getElementById('vehicle-select').value;
-        const step = document.getElementById('time-slider').value;
-
+      routePoints.push([e.lngLat.lng, e.lngLat.lat]);
+      L.circleMarker([e.lngLat.lat, e.lngLat.lng], { radius: 7, fillColor: '#38bdf8', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(routeLayer);
+      if (routePoints.length === 2) {
+        routeClickMode = false;
+        document.getElementById('btn-route-tool').innerText = 'Enable Click-to-Route';
+        document.getElementById('btn-route-tool').className = 'btn-primary';
+        const [a, b] = routePoints;
         try {
-          const resp = await fetch('/api/route', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              origin: routePoints[0],
-              destination: routePoints[1],
-              vehicle_class: vClass,
-              time_step: parseInt(step)
-            })
-          });
-
-          if (!resp.ok) {
-            alert("No passable route found: surrounding road segments are deeply submerged!");
-            routeBtn.innerText = 'Pick Origin';
-            routePoints = [];
-            return;
+          const r = await fetch(`/api/route?origin_lon=${a[0]}&origin_lat=${a[1]}&dest_lon=${b[0]}&dest_lat=${b[1]}&vehicle_class=${document.getElementById('vehicle-select').value}&time_step=${timeSlider.value}`);
+          const d = await r.json();
+          if (d.path) {
+            routeLayer.addData({ type: 'Feature', geometry: d.path, properties: {} });
+            routeLayer.setStyle({ color: '#a855f7', weight: 4, opacity: 1 });
+            document.getElementById('route-time').innerText = d.travel_time_min ? `${d.travel_time_min.toFixed(1)} min` : 'N/A';
+            document.getElementById('route-dist').innerText = d.distance_km ? `${d.distance_km.toFixed(2)} km` : 'N/A';
+            document.getElementById('route-info').style.display = 'block';
           }
-
-          const rData = await resp.json();
-          L.geoJSON(rData.geometry, {
-            style: { color: '#00f0ff', weight: 5, opacity: 0.95 }
-          }).addTo(routeLayer);
-
-          document.getElementById('route-time').innerText = `${rData.travel_time_min} mins`;
-          document.getElementById('route-dist').innerText = `${(rData.distance_m / 1000).toFixed(2)} km`;
-          document.getElementById('route-info').style.display = 'block';
-          routeBtn.innerText = 'Click to Pick New Route';
-          routePoints = [];
-        } catch (err) {
-          alert("Routing error: " + err);
-          routeBtn.innerText = 'Pick Origin';
-          routePoints = [];
-        }
+        } catch (err) { alert("Route compute failed: " + err); }
+        routePoints = [];
       }
     });
 
-    // Planning sandbox buttons
+    // ==========================================
+    // PLANNING SANDBOX
+    // ==========================================
     document.getElementById('btn-plan-drain').addEventListener('click', async () => {
       const btn = document.getElementById('btn-plan-drain');
-      btn.innerText = 'Evaluating Rollout...';
+      btn.innerText = 'Evaluating...';
       try {
         const resp = await fetch('/api/planning/edit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            intervention_type: 'drain',
-            bounds: [76.940, 8.495, 76.955, 8.510],
-            magnitude_m: 2.0
-          })
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ intervention_type: 'drain', bounds: [76.940, 8.495, 76.955, 8.510], magnitude_m: 2.0 })
         });
         const d = await resp.json();
         document.getElementById('diff-area').innerText = d.spared_area_ha;
         document.getElementById('diff-pct').innerText = d.percent_area_reduction;
         document.getElementById('diff-depth').innerText = d.max_reduction_m;
         document.getElementById('plan-diff-card').style.display = 'block';
-      } finally {
-        btn.innerText = 'Excavate Retention Pond (-2.0m)';
-      }
+      } finally { btn.innerText = 'Excavate Retention Pond (-2.0m)'; }
     });
 
     document.getElementById('btn-plan-barrier').addEventListener('click', async () => {
       const btn = document.getElementById('btn-plan-barrier');
-      btn.innerText = 'Evaluating Rollout...';
+      btn.innerText = 'Evaluating...';
       try {
         const resp = await fetch('/api/planning/edit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            intervention_type: 'barrier',
-            line: [[76.935, 8.490], [76.945, 8.515]],
-            magnitude_m: 1.5
-          })
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ intervention_type: 'barrier', line: [[76.935, 8.490],[76.945, 8.515]], magnitude_m: 1.5 })
         });
         const d = await resp.json();
         document.getElementById('diff-area').innerText = d.spared_area_ha;
         document.getElementById('diff-pct').innerText = d.percent_area_reduction;
         document.getElementById('diff-depth').innerText = d.max_reduction_m;
         document.getElementById('plan-diff-card').style.display = 'block';
-      } finally {
-        btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)';
-      }
+      } finally { btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)'; }
     });
 
-    // Operational Intelligence Mode (Real-Time vs Simulation)
-    const tabRealtime = document.getElementById('btn-tab-realtime');
-    const tabSim = document.getElementById('btn-tab-sim');
-    const panelRealtime = document.getElementById('panel-realtime');
-    const panelSimulation = document.getElementById('panel-simulation');
-
-    tabRealtime.addEventListener('click', () => {
-      tabRealtime.classList.replace('btn-secondary', 'btn-primary');
-      tabSim.classList.replace('btn-primary', 'btn-secondary');
-      panelRealtime.style.display = 'flex';
-      panelSimulation.style.display = 'none';
+    // ==========================================
+    // OPERATIONAL MODE TABS
+    // ==========================================
+    document.getElementById('btn-tab-realtime').addEventListener('click', () => {
+      document.getElementById('btn-tab-realtime').classList.replace('btn-secondary', 'btn-primary');
+      document.getElementById('btn-tab-sim').classList.replace('btn-primary', 'btn-secondary');
+      document.getElementById('panel-realtime').style.display = 'flex';
+      document.getElementById('panel-simulation').style.display = 'none';
     });
-
-    tabSim.addEventListener('click', () => {
-      tabSim.classList.replace('btn-secondary', 'btn-primary');
-      tabRealtime.classList.replace('btn-primary', 'btn-secondary');
-      panelSimulation.style.display = 'flex';
-      panelRealtime.style.display = 'none';
+    document.getElementById('btn-tab-sim').addEventListener('click', () => {
+      document.getElementById('btn-tab-sim').classList.replace('btn-secondary', 'btn-primary');
+      document.getElementById('btn-tab-realtime').classList.replace('btn-primary', 'btn-secondary');
+      document.getElementById('panel-simulation').style.display = 'flex';
+      document.getElementById('panel-realtime').style.display = 'none';
     });
 
     // Run Real-Time Nowcast
-    const btnRealtime = document.getElementById('btn-run-realtime');
-    btnRealtime.addEventListener('click', async () => {
-      btnRealtime.innerText = '⚡ Fetching Live Weather & Computing...';
+    document.getElementById('btn-run-realtime').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-run-realtime');
+      btn.innerText = '⚡ Fetching Live Weather & Computing...';
       try {
-        const resp = await fetch('/api/forecast', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'realtime' })
-        });
+        const resp = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'realtime' }) });
         const d = await resp.json();
         document.getElementById('telemetry-source').innerText = d.source || 'Open-Meteo Real-Time Nowcast';
-        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m || 0).toFixed(2)} m`;
-        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha || 0)} ha`;
-        timeSlider.max = (d.time_steps || 6) - 1;
-
+        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m||0).toFixed(2)} m`;
+        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha||0)} ha`;
+        timeSlider.max = (d.time_steps||6) - 1;
         await loadRoadRisk();
         await loadFacilities();
-        if (is3DInitialized) {
-          await init3DDigitalTwin(true);
-        }
-      } catch (err) {
-        alert("Real-time forecast error: " + err);
-      } finally {
-        btnRealtime.innerText = '⚡ Fetch Live Weather & Predict';
-      }
+        if (is3DInitialized) { terrain3DData = null; await init3DDigitalTwin(true); }
+      } catch (err) { alert("Real-time forecast error: " + err); }
+      finally { btn.innerText = '⚡ Fetch Live Weather & Predict'; }
     });
 
     // Run Scenario Simulation
-    const btnSim = document.getElementById('btn-run-simulation');
-    btnSim.addEventListener('click', async () => {
+    document.getElementById('btn-run-simulation').addEventListener('click', async () => {
       const preset = document.getElementById('sim-scenario-select').value;
-      btnSim.innerText = '🚀 Simulating Hydrodynamic Rollout...';
+      const btn = document.getElementById('btn-run-simulation');
+      btn.innerText = '🚀 Simulating Hydrodynamic Rollout...';
       try {
-        const resp = await fetch('/api/forecast', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'simulation', scenario_preset: preset })
-        });
+        const resp = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'simulation', scenario_preset: preset }) });
         const d = await resp.json();
         document.getElementById('telemetry-source').innerText = d.source || 'Scenario Simulation';
-        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m || 0).toFixed(2)} m`;
-        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha || 0)} ha`;
-        timeSlider.max = (d.time_steps || 6) - 1;
-
+        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m||0).toFixed(2)} m`;
+        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha||0)} ha`;
+        timeSlider.max = (d.time_steps||6) - 1;
         await loadRoadRisk();
         await loadFacilities();
-        if (is3DInitialized) {
-          await init3DDigitalTwin(true);
-        }
-      } catch (err) {
-        alert("Simulation error: " + err);
-      } finally {
-        btnSim.innerText = '🚀 Run Flood Simulation';
-      }
+        if (is3DInitialized) { terrain3DData = null; await init3DDigitalTwin(true); }
+      } catch (err) { alert("Simulation error: " + err); }
+      finally { btn.innerText = '🚀 Run Flood Simulation'; }
     });
 
-    // Initial load
+    // ==========================================
+    // INITIAL LOAD
+    // ==========================================
     loadRoadRisk();
     loadFacilities();
     loadIsochrones();
   </script>
 </body>
-
 </html>
