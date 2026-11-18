@@ -70,3 +70,14 @@ def test_planning_edit_endpoint(client):
     data = resp.json()
     assert "spared_area_ha" in data
     assert "percent_area_reduction" in data
+
+
+def test_3d_terrain_endpoint(client):
+    resp = client.get("/api/terrain/3d")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["width"] == 150
+    assert data["height"] == 150
+    assert "elevation" in data
+    assert "depth_series" in data
+    assert len(data["depth_series"]) > 0

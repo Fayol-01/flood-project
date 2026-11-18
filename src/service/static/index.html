@@ -7,6 +7,9 @@
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js + OrbitControls for 3D Digital Twin -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; }
@@ -16,16 +19,18 @@
       height: 100vh;
       background: #1e293b;
       border-right: 1px solid #334155;
-      padding: 20px;
+      padding: 18px;
       overflow-y: auto;
       z-index: 1000;
       box-shadow: 4px 0 16px rgba(0,0,0,0.4);
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
-    #map { flex: 1; height: 100vh; background: #0b0f19; }
+    #view-container { flex: 1; height: 100vh; position: relative; background: #0b0f19; }
+    #map { width: 100%; height: 100%; position: absolute; top:0; left:0; }
+    #three-container { width: 100%; height: 100%; position: absolute; top:0; left:0; display: none; }
 
     h1 { font-size: 1.25rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
     .badge { background: #0369a1; color: #e0f2fe; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; text-transform: uppercase; }
@@ -70,23 +75,30 @@
     .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; }
     .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
 
+    /* 3D overlay HUD */
+    #hud-3d {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 1000;
+      width: 250px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    #hud-3d .hud-title { font-weight: 700; color: #38bdf8; font-size: 0.85rem; text-transform: uppercase; }
+
     /* Custom Leaflet overrides */
     .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; }
     .leaflet-popup-tip { background: #1e293b; }
-    
-    .pulse-dot {
-      width: 14px;
-      height: 14px;
-      background: #ef4444;
-      border-radius: 50%;
-      box-shadow: 0 0 0 rgba(239, 68, 68, 0.7);
-      animation: pulse 1.5s infinite;
-    }
-    @keyframes pulse {
-      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-      70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
   </style>
 </head>
 <body>
@@ -95,6 +107,12 @@
     <div>
       <h1>FloodAI Twin <span class="badge">Deep Ensemble</span></h1>
       <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km² · 30m grid) · Physics-AI Surrogate + Network Routing</p>
+    </div>
+
+    <!-- Mode Switcher: 2D GIS Map vs 3D Digital Twin -->
+    <div style="display:flex; gap:6px; background:#0f172a; padding:4px; border-radius:8px; border:1px solid #334155;">
+      <button id="btn-mode-2d" class="btn-primary" style="flex:1; padding:7px; font-size:0.8rem;">2D GIS Map</button>
+      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital Twin</button>
     </div>
 
     <!-- Live Telemetry Card -->
@@ -133,10 +151,31 @@
         <span>T+3h (Peak)</span>
         <span>T+5h (Recession)</span>
       </div>
+      <div style="display:flex; gap:8px; margin-top:4px;">
+        <button id="btn-play-sim" class="btn-primary" style="flex:1; padding:6px 10px;">▶ Play Simulation</button>
+      </div>
     </div>
 
-    <!-- Vehicle Class Selector -->
-    <div class="card">
+    <!-- 3D View Specific Controls (Hidden in 2D) -->
+    <div class="card" id="card-3d-controls" style="display:none;">
+      <div class="card-title">3D Visualization Settings</div>
+      <label>
+        Vertical Exaggeration
+        <span id="exag-val" style="color:#38bdf8;">2.5x</span>
+      </label>
+      <input type="range" id="exag-slider" min="1.0" max="6.0" value="2.5" step="0.5">
+
+      <label style="margin-top:4px;">
+        Water Opacity
+        <span id="water-opac-val" style="color:#38bdf8;">75%</span>
+      </label>
+      <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.75" step="0.05">
+
+      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:6px;">Reset 3D Camera</button>
+    </div>
+
+    <!-- Vehicle Class Selector (2D Mode) -->
+    <div class="card" id="card-vehicle-select">
       <div class="card-title">Vehicle Clearance & Passability</div>
       <select id="vehicle-select">
         <option value="emergency" selected>Ambulance & Fire Rescue (45 cm)</option>
@@ -147,8 +186,8 @@
       </select>
     </div>
 
-    <!-- Emergency Routing Tool -->
-    <div class="card">
+    <!-- Emergency Routing Tool (2D Mode) -->
+    <div class="card" id="card-routing-tool">
       <div class="card-title">Flood-Aware Emergency Route</div>
       <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe Dijkstra routing avoiding submerged roads.</p>
       <button id="btn-route-tool" class="btn-primary">Enable Click-to-Route</button>
@@ -176,10 +215,11 @@
 
     <!-- Legend -->
     <div class="card">
-      <div class="card-title">Map Legend</div>
+      <div class="card-title">Map & 3D Legend</div>
       <div style="display:flex; flex-direction:column; gap:6px;">
-        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable & Low Risk Road</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded (Water Depth 10-30cm)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#0284c7;"></div>Flood Water Surface (3D Volume)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable Road / Low Ground</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded Road (10-30cm)</div>
         <div class="legend-row"><div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)</div>
         <div class="legend-row"><div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility</div>
         <div class="legend-row"><div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by Floods)</div>
@@ -187,16 +227,32 @@
     </div>
   </div>
 
-  <div id="map"></div>
+  <div id="view-container">
+    <!-- 2D Leaflet Container -->
+    <div id="map"></div>
+
+    <!-- 3D Three.js Container -->
+    <div id="three-container"></div>
+
+    <!-- 3D HUD Tooltip -->
+    <div id="hud-3d">
+      <div class="hud-title">3D Terrain Inspector</div>
+      <div><strong>Elevation:</strong> <span id="hud-elev">--</span> m</div>
+      <div><strong>Water Depth:</strong> <span id="hud-depth">--</span> m</div>
+      <div><strong>Status:</strong> <span id="hud-status" style="color:#10b981;">Dry Ground</span></div>
+      <p style="font-size:0.7rem; color:#94a3b8; margin-top:4px;">Left-drag: Rotate | Right-drag: Pan | Scroll: Zoom</p>
+    </div>
+  </div>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // Initialize map centered at Thiruvananthapuram Central Catchment
+    // ==========================================
+    // 2D LEAFLET MAP SETUP
+    // ==========================================
     const map = L.map('map', { zoomControl: false }).setView([8.505, 76.950], 14);
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    // Free basemaps that require NO API KEY
     const darkLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
       maxZoom: 19
@@ -208,11 +264,10 @@
     });
 
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS',
       maxZoom: 19
     });
 
-    // Basemap selector control
     L.control.layers({
       "Dark Canvas (No Key)": darkLayer,
       "Street Map (OSM)": osmLayer,
@@ -227,7 +282,6 @@
     let routeClickMode = false;
     let routePoints = [];
 
-    // Color roads by passability and danger score
     function styleRoad(feature) {
       const vClass = document.getElementById('vehicle-select').value;
       const passable = feature.properties[`passable_${vClass}`];
@@ -258,7 +312,6 @@
         roadLayer.addData(data);
         roadLayer.setStyle(styleRoad);
 
-        // Bind popups
         roadLayer.eachLayer(layer => {
           const p = layer.feature.properties;
           layer.bindPopup(`
@@ -269,7 +322,6 @@
           `);
         });
 
-        // Update road stat
         const total = data.features.length;
         const impassable = data.features.filter(f => !f.properties[`passable_${vClass}`]).length;
         document.getElementById('stat-roads').innerText = `${Math.round((impassable / Math.max(1, total)) * 100)}%`;
@@ -336,19 +388,364 @@
       }
     }
 
-    // Refresh everything when time slider moves
-    document.getElementById('time-slider').addEventListener('input', e => {
+    // ==========================================
+    // 3D THREE.JS DIGITAL TWIN ENGINE
+    // ==========================================
+    let threeScene, threeCamera, threeRenderer, threeControls;
+    let terrainMesh, waterMesh, facilityMarkersGroup;
+    let terrain3DData = null;
+    let is3DInitialized = false;
+    let isPlayingSimulation = false;
+    let simInterval = null;
+
+    async function init3DDigitalTwin() {
+      if (is3DInitialized) return;
+      const container = document.getElementById('three-container');
+
+      // Fetch 3D data from FastAPI endpoint
+      const resp = await fetch('/api/terrain/3d');
+      if (!resp.ok) {
+        alert("3D terrain data not available.");
+        return;
+      }
+      terrain3DData = await resp.json();
+
+      const W = terrain3DData.width;
+      const H = terrain3DData.height;
+      const elev = terrain3DData.elevation;
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+
+      // Three.js Scene Setup
+      threeScene = new THREE.Scene();
+      threeScene.background = new THREE.Color(0x0b132b);
+      threeScene.fog = new THREE.FogExp2(0x0b132b, 0.0012);
+
+      const aspect = container.clientWidth / container.clientHeight;
+      threeCamera = new THREE.PerspectiveCamera(45, aspect, 1, 3000);
+      threeCamera.position.set(0, 320, 420);
+
+      threeRenderer = new THREE.WebGLRenderer({ antialias: true });
+      threeRenderer.setSize(container.clientWidth, container.clientHeight);
+      threeRenderer.setPixelRatio(window.devicePixelRatio);
+      threeRenderer.shadowMap.enabled = true;
+      container.appendChild(threeRenderer.domElement);
+
+      threeControls = new THREE.OrbitControls(threeCamera, threeRenderer.domElement);
+      threeControls.enableDamping = true;
+      threeControls.dampingFactor = 0.05;
+      threeControls.maxPolarAngle = Math.PI / 2.05; // Prevent dipping beneath ground
+      threeControls.target.set(0, 20, 0);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      threeScene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x1e293b, 0.4);
+      threeScene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+      dirLight.position.set(200, 400, 250);
+      dirLight.castShadow = true;
+      threeScene.add(dirLight);
+
+      // Terrain Mesh Construction
+      const meshSize = 500;
+      const terrainGeo = new THREE.PlaneGeometry(meshSize, meshSize, W - 1, H - 1);
+      terrainGeo.rotateX(-Math.PI / 2);
+
+      const tPositions = terrainGeo.attributes.position.array;
+      const tColors = new Float32Array(tPositions.length);
+
+      const maxRelElev = Math.max(1, terrain3DData.max_elevation_m - terrain3DData.min_elevation_m);
+
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const idx = (r * W + c) * 3;
+          const e = elev[r][c];
+          tPositions[idx + 1] = e * exag; // Y is height
+
+          // Topographic color gradient: lush lowland -> urban terrain -> hill rock
+          const ratio = Math.min(1.0, e / maxRelElev);
+          let cr, cg, cb;
+          if (ratio < 0.25) {
+            cr = 0.15 + ratio * 0.1; cg = 0.35 + ratio * 0.2; cb = 0.2; // Coastal green/sand
+          } else if (ratio < 0.65) {
+            cr = 0.25 + ratio * 0.3; cg = 0.30 + ratio * 0.2; cb = 0.25; // Urban midlands
+          } else {
+            cr = 0.45 + ratio * 0.3; cg = 0.40 + ratio * 0.25; cb = 0.35; // Hill ridges
+          }
+          tColors[idx] = cr;
+          tColors[idx + 1] = cg;
+          tColors[idx + 2] = cb;
+        }
+      }
+
+      terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+      terrainGeo.computeVertexNormals();
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.85,
+        metalness: 0.1,
+        flatShading: false,
+      });
+      terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      threeScene.add(terrainMesh);
+
+      // Water Volume Surface Mesh Construction
+      const waterGeo = new THREE.PlaneGeometry(meshSize, meshSize, W - 1, H - 1);
+      waterGeo.rotateX(-Math.PI / 2);
+
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        roughness: 0.08,
+        metalness: 0.85,
+        transparent: true,
+        opacity: parseFloat(document.getElementById('water-opac-slider').value),
+      });
+      waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      threeScene.add(waterMesh);
+
+      // Facilities 3D Landmark Pins
+      facilityMarkersGroup = new THREE.Group();
+      const pinGeo = new THREE.SphereGeometry(2.5, 16, 16);
+      const pinMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+
+      (terrain3DData.facilities || []).forEach(fac => {
+        const marker = new THREE.Mesh(pinGeo, pinMat);
+        const gx = ((fac.col / (W - 1)) - 0.5) * meshSize;
+        const gz = ((fac.row / (H - 1)) - 0.5) * meshSize;
+        const gy = fac.elev * exag + 6.0;
+        marker.position.set(gx, gy, gz);
+        facilityMarkersGroup.add(marker);
+      });
+      threeScene.add(facilityMarkersGroup);
+
+      // Update water for initial time step
+      update3DWaterSurface();
+
+      // Window resize handler
+      window.addEventListener('resize', on3DResize);
+
+      // Raycaster for 3D mouse inspection
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+
+      container.addEventListener('mousemove', e => {
+        const rect = container.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / container.clientWidth) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / container.clientHeight) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, threeCamera);
+        const intersects = raycaster.intersectObject(terrainMesh);
+        if (intersects.length > 0) {
+          const pt = intersects[0].point;
+          // Convert from 3D space [-250, 250] to grid [0, W-1], [0, H-1]
+          const c = Math.min(W - 1, Math.max(0, Math.round(((pt.x / meshSize) + 0.5) * (W - 1))));
+          const r = Math.min(H - 1, Math.max(0, Math.round(((pt.z / meshSize) + 0.5) * (H - 1))));
+
+          const elevM = (elev[r][c] + terrain3DData.min_elevation_m).toFixed(1);
+          const curStep = parseInt(document.getElementById('time-slider').value);
+          const depths = terrain3DData.depth_series[curStep] || [];
+          const dVal = (depths[r] ? depths[r][c] : 0.0).toFixed(2);
+
+          document.getElementById('hud-elev').innerText = elevM;
+          document.getElementById('hud-depth').innerText = dVal;
+          const statusElem = document.getElementById('hud-status');
+          if (parseFloat(dVal) > 0.05) {
+            statusElem.innerText = `Submerged (${dVal} m)`;
+            statusElem.style.color = '#ef4444';
+          } else {
+            statusElem.innerText = 'Dry Ground';
+            statusElem.style.color = '#10b981';
+          }
+        }
+      });
+
+      is3DInitialized = true;
+      animate3D();
+    }
+
+    function on3DResize() {
+      const container = document.getElementById('three-container');
+      if (!threeCamera || !threeRenderer) return;
+      threeCamera.aspect = container.clientWidth / container.clientHeight;
+      threeCamera.updateProjectionMatrix();
+      threeRenderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (threeControls) threeControls.update();
+      if (threeRenderer && threeScene && threeCamera) {
+        threeRenderer.render(threeScene, threeCamera);
+      }
+    }
+
+    function update3DWaterSurface() {
+      if (!terrain3DData || !waterMesh) return;
+      const W = terrain3DData.width;
+      const H = terrain3DData.height;
+      const elev = terrain3DData.elevation;
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+      const curStep = parseInt(document.getElementById('time-slider').value);
+
+      const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
+      const wPositions = waterMesh.geometry.attributes.position.array;
+
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const idx = (r * W + c) * 3;
+          const e = elev[r][c];
+          const d = depths[r] ? depths[r][c] : 0.0;
+
+          if (d >= 0.03) {
+            // Water surface sits at bed elevation + water depth
+            wPositions[idx + 1] = (e + d) * exag + 0.3;
+          } else {
+            // Sink water surface below ground in dry areas
+            wPositions[idx + 1] = (e * exag) - 2.0;
+          }
+        }
+      }
+
+      waterMesh.geometry.attributes.position.needsUpdate = true;
+      waterMesh.geometry.computeVertexNormals();
+    }
+
+    function update3DTerrainExaggeration() {
+      if (!terrain3DData || !terrainMesh) return;
+      const W = terrain3DData.width;
+      const H = terrain3DData.height;
+      const elev = terrain3DData.elevation;
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+      const tPositions = terrainMesh.geometry.attributes.position.array;
+
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const idx = (r * W + c) * 3;
+          tPositions[idx + 1] = elev[r][c] * exag;
+        }
+      }
+      terrainMesh.geometry.attributes.position.needsUpdate = true;
+      terrainMesh.geometry.computeVertexNormals();
+
+      // Update facilities height
+      if (facilityMarkersGroup && terrain3DData.facilities) {
+        const meshSize = 500;
+        facilityMarkersGroup.children.forEach((marker, idx) => {
+          const fac = terrain3DData.facilities[idx];
+          if (fac) {
+            marker.position.y = fac.elev * exag + 6.0;
+          }
+        });
+      }
+
+      update3DWaterSurface();
+    }
+
+    // ==========================================
+    // UI CONTROLS & EVENT LISTENERS
+    // ==========================================
+
+    // Mode Switcher (2D vs 3D)
+    const btn2D = document.getElementById('btn-mode-2d');
+    const btn3D = document.getElementById('btn-mode-3d');
+    const mapContainer = document.getElementById('map');
+    const threeContainer = document.getElementById('three-container');
+    const hud3D = document.getElementById('hud-3d');
+    const card3D = document.getElementById('card-3d-controls');
+    const cardVehicle = document.getElementById('card-vehicle-select');
+    const cardRouting = document.getElementById('card-routing-tool');
+
+    btn2D.addEventListener('click', () => {
+      btn2D.classList.replace('btn-secondary', 'btn-primary');
+      btn3D.classList.replace('btn-primary', 'btn-secondary');
+      mapContainer.style.display = 'block';
+      threeContainer.style.display = 'none';
+      hud3D.style.display = 'none';
+      card3D.style.display = 'none';
+      cardVehicle.style.display = 'flex';
+      cardRouting.style.display = 'flex';
+      map.invalidateSize();
+    });
+
+    btn3D.addEventListener('click', () => {
+      btn3D.classList.replace('btn-secondary', 'btn-primary');
+      btn2D.classList.replace('btn-primary', 'btn-secondary');
+      mapContainer.style.display = 'none';
+      threeContainer.style.display = 'block';
+      hud3D.style.display = 'flex';
+      card3D.style.display = 'flex';
+      cardVehicle.style.display = 'none';
+      cardRouting.style.display = 'none';
+
+      init3DDigitalTwin();
+      on3DResize();
+    });
+
+    // Time Slider Event
+    const timeSlider = document.getElementById('time-slider');
+    timeSlider.addEventListener('input', e => {
       document.getElementById('time-display').innerText = `T+${e.target.value} hours`;
       loadRoadRisk();
       loadFacilities();
+      if (is3DInitialized) update3DWaterSurface();
     });
 
+    // 3D Play/Pause Simulation Animation
+    const playBtn = document.getElementById('btn-play-sim');
+    playBtn.addEventListener('click', () => {
+      isPlayingSimulation = !isPlayingSimulation;
+      if (isPlayingSimulation) {
+        playBtn.innerText = '⏸ Pause Simulation';
+        playBtn.classList.add('btn-active');
+        simInterval = setInterval(() => {
+          let cur = parseInt(timeSlider.value);
+          cur = (cur + 1) % 6;
+          timeSlider.value = cur;
+          document.getElementById('time-display').innerText = `T+${cur} hours`;
+          loadRoadRisk();
+          loadFacilities();
+          if (is3DInitialized) update3DWaterSurface();
+        }, 1200);
+      } else {
+        playBtn.innerText = '▶ Play Simulation';
+        playBtn.classList.remove('btn-active');
+        clearInterval(simInterval);
+      }
+    });
+
+    // Exaggeration Slider
+    document.getElementById('exag-slider').addEventListener('input', e => {
+      document.getElementById('exag-val').innerText = `${e.target.value}x`;
+      update3DTerrainExaggeration();
+    });
+
+    // Water Opacity Slider
+    document.getElementById('water-opac-slider').addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('water-opac-val').innerText = `${Math.round(val * 100)}%`;
+      if (waterMesh) waterMesh.material.opacity = val;
+    });
+
+    // Reset Camera
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      if (threeCamera && threeControls) {
+        threeCamera.position.set(0, 320, 420);
+        threeControls.target.set(0, 20, 0);
+        threeControls.update();
+      }
+    });
+
+    // Vehicle Select
     document.getElementById('vehicle-select').addEventListener('change', () => {
       loadRoadRisk();
       loadFacilities();
     });
 
-    // Click to route interaction
+    // Emergency Routing Interaction (2D)
     const routeBtn = document.getElementById('btn-route-tool');
     routeBtn.addEventListener('click', () => {
       routeClickMode = !routeClickMode;

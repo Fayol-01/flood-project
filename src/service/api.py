@@ -488,6 +488,61 @@ def apply_planning_intervention(req: PlanningEditRequest):
     return diff
 
 
+@app.get("/api/terrain/3d")
+def get_3d_terrain_simulation():
+    """Return elevation geometry and multi-temporal water depth arrays for 3D WebGL rendering."""
+    if state.dem is None:
+        raise HTTPException(status_code=503, detail="DEM not loaded.")
+
+    H, W = state.dem.shape
+    min_elev = float(np.min(state.dem))
+    max_elev = float(np.max(state.dem))
+
+    # Relative elevation so base is grounded at 0
+    relative_dem = np.round(state.dem - min_elev, 2).tolist()
+
+    # Dynamic water depths for all forecast steps
+    depth_series = []
+    if state.current_depth_series is not None:
+        for t in range(len(state.current_depth_series)):
+            d_grid = np.round(state.current_depth_series[t], 3).tolist()
+            depth_series.append(d_grid)
+    else:
+        depth_series.append(np.zeros((H, W), dtype=np.float32).tolist())
+
+    # Map critical facilities to local 3D coordinates
+    fac_list = []
+    if state.facilities_gdf is not None:
+        inv_tf = ~state.affine_transform
+        for _, row in state.facilities_gdf.iterrows():
+            geom = row.geometry
+            if geom is None or geom.is_empty:
+                continue
+            pt = geom if isinstance(geom, Point) else geom.centroid
+            col, r = inv_tf @ (pt.x, pt.y)
+            c_int, r_int = int(round(col)), int(round(r))
+            if 0 <= r_int < H and 0 <= c_int < W:
+                fac_list.append({
+                    "name": str(row.get("name", "Emergency Facility")),
+                    "amenity": str(row.get("amenity", "facility")),
+                    "col": c_int,
+                    "row": r_int,
+                    "elev": round(float(state.dem[r_int, c_int] - min_elev), 2),
+                })
+
+    return {
+        "width": W,
+        "height": H,
+        "cell_size_m": 30.0,
+        "min_elevation_m": round(min_elev, 2),
+        "max_elevation_m": round(max_elev, 2),
+        "elevation": relative_dem,
+        "depth_series": depth_series,
+        "time_steps": len(depth_series),
+        "facilities": fac_list[:30],
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
     """Serve interactive web dashboard."""
