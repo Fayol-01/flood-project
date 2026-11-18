@@ -51,6 +51,8 @@ simulations/T025_Rain/results_rain/
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints
+cache/
+.pytest_cache/
 
 # IDE / OS
 .vscode/

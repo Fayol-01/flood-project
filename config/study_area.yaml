@@ -1,0 +1,19 @@
+study_area:
+  name: "thiruvananthapuram_central"
+  display_name: "Thiruvananthapuram Central Catchment, Kerala, India"
+  crs: "EPSG:32643"  # WGS 84 / UTM zone 43N
+  bbox_utm:
+    xmin: 712410.0
+    ymin: 938420.0
+    xmax: 716910.0
+    ymax: 942920.0
+  bbox_wgs84:
+    min_lon: 76.9295
+    min_lat: 8.4848
+    max_lon: 76.9706
+    max_lat: 8.5253
+  cell_size: 30.0  # meters
+  nrows: 150
+  ncols: 150
+  nodata: -9999.0
+  description: "Pluvial urban core covering Thampanoor, East Fort, Palayam, Pattom, and major emergency medical facilities."

@@ -1,0 +1,41 @@
+# Infiltration rate (mm/hr) by ESA WorldCover class for urban pluvial hydrology
+# Reference:
+# - Rawls, W. J., Brakensiek, D. L., & Saxton, K. E. (1982). Estimation of soil water properties.
+# - SCS-CN / Green-Ampt representative asymptotic infiltration capacities.
+
+default_rate_mm_hr: 5.0
+
+classes:
+  10:
+    name: "Tree cover"
+    rate_mm_hr: 20.0
+  20:
+    name: "Shrubland"
+    rate_mm_hr: 15.0
+  30:
+    name: "Grassland"
+    rate_mm_hr: 12.0
+  40:
+    name: "Cropland"
+    rate_mm_hr: 10.0
+  50:
+    name: "Built-up (largely impervious)"
+    rate_mm_hr: 1.0
+  60:
+    name: "Bare / sparse vegetation"
+    rate_mm_hr: 8.0
+  70:
+    name: "Snow and ice"
+    rate_mm_hr: 0.0
+  80:
+    name: "Permanent water bodies"
+    rate_mm_hr: 0.0
+  90:
+    name: "Herbaceous wetland"
+    rate_mm_hr: 0.0
+  95:
+    name: "Mangroves"
+    rate_mm_hr: 0.0
+  100:
+    name: "Moss and lichen"
+    rate_mm_hr: 5.0

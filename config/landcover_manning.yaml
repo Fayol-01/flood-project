@@ -1,0 +1,41 @@
+# Manning's Roughness n coefficients by ESA WorldCover class
+# References:
+# - Chow, V. T. (1959). Open-channel hydraulics. McGraw-Hill.
+# - LISFLOOD-FP manual & benchmark flood models for urban floodplains.
+
+default_n: 0.030
+
+classes:
+  10:
+    name: "Tree cover"
+    n: 0.100
+  20:
+    name: "Shrubland"
+    n: 0.070
+  30:
+    name: "Grassland"
+    n: 0.035
+  40:
+    name: "Cropland"
+    n: 0.040
+  50:
+    name: "Built-up"
+    n: 0.015
+  60:
+    name: "Bare / sparse vegetation"
+    n: 0.025
+  70:
+    name: "Snow and ice"
+    n: 0.015
+  80:
+    name: "Permanent water bodies"
+    n: 0.025
+  90:
+    name: "Herbaceous wetland"
+    n: 0.050
+  95:
+    name: "Mangroves"
+    n: 0.080
+  100:
+    name: "Moss and lichen"
+    n: 0.030
