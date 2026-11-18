@@ -76,3 +76,4 @@ dashboard/.next/
 mlruns/
 .mlflow/
 /software/
+software/
