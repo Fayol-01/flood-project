@@ -3,9 +3,14 @@
 from contextlib import asynccontextmanager
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from dotenv import load_dotenv
 import geopandas as gpd
+
+load_dotenv()
+
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -44,7 +49,12 @@ to_wgs84 = pyproj.Transformer.from_crs("EPSG:32643", "EPSG:4326", always_xy=True
 
 class AppState:
     """In-memory cache for models, rasters, and road network graphs."""
-    device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    _dev_env = os.getenv("FLOOD_DEVICE", "auto").lower()
+    if _dev_env == "cpu":
+        device: torch.device = torch.device("cpu")
+    else:
+        device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     models: List[Any] = []
     norm_stats: Dict[str, dict] = {}
     conformal_calibrator: Optional[ConformalCalibrator] = None
