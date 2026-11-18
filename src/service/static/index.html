@@ -359,6 +359,12 @@
         <button id="btn-tex-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">⛰️ Topo</button>
       </div>
 
+      <label>3D Risk & Asset Layers:</label>
+      <div style="display:flex; gap:4px; margin-bottom:6px;">
+        <button id="btn-toggle-roads" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🛣️ 3D Roads: ON</button>
+        <button id="btn-toggle-facs" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🏥 Facilities: ON</button>
+      </div>
+
       <label>Water Visualization Mode:</label>
       <div style="display:flex; gap:4px; margin-bottom:6px;">
         <button id="btn-water-real" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">🌊 Realistic Water</button>
@@ -539,6 +545,8 @@
       return { color: color, weight: weight, opacity: 0.85 };
     }
 
+    let currentRoadRiskGeoJSON = null;
+
     async function loadRoadRisk() {
       const step = document.getElementById('time-slider').value;
       const vClass = document.getElementById('vehicle-select').value;
@@ -546,6 +554,7 @@
         const res = await fetch(`/api/risk/${step}?vehicle_class=${vClass}`);
         if (!res.ok) return;
         const data = await res.json();
+        currentRoadRiskGeoJSON = data;
         roadLayer.clearLayers();
         roadLayer.addData(data);
         roadLayer.setStyle(styleRoad);
@@ -563,6 +572,10 @@
         const total = data.features.length;
         const impassable = data.features.filter(f => !f.properties[`passable_${vClass}`]).length;
         document.getElementById('stat-roads').innerText = `${Math.round((impassable / Math.max(1, total)) * 100)}%`;
+
+        if (is3DInitialized) {
+          update3DRoadNetwork();
+        }
       } catch (e) {
         console.error("Road risk fetch failed:", e);
       }
@@ -925,6 +938,15 @@
       });
       threeScene.add(facilityMarkersGroup);
 
+      // Render 3D road network draped on terrain
+      if (currentRoadRiskGeoJSON) {
+        update3DRoadNetwork();
+      } else {
+        loadRoadRisk().then(() => {
+          if (is3DInitialized) update3DRoadNetwork();
+        });
+      }
+
       // Update water for initial time step
       update3DWaterSurface();
 
@@ -1013,6 +1035,130 @@
 
       if (threeRenderer && threeScene && threeCamera) {
         threeRenderer.render(threeScene, threeCamera);
+      }
+    }
+
+    // ==========================================
+    // 3D ROAD NETWORK VECTOR DRAPING
+    // ==========================================
+    let roadsMesh = null;
+    let isRoadNetworkVisible = true;
+    let isFacilitiesVisible = true;
+    let roadSegmentsCache = null;
+
+    function buildRoadSegmentsCache() {
+      if (!currentRoadRiskGeoJSON || !terrain3DData) return;
+      const W = terrain3DData.width;
+      const H = terrain3DData.height;
+      const bbox = terrain3DData.bbox || [76.92951, 8.48478, 76.97058, 8.52526];
+      const minLon = bbox[0], minLat = bbox[1], maxLon = bbox[2], maxLat = bbox[3];
+      const meshSize = 500;
+
+      const segments = [];
+
+      (currentRoadRiskGeoJSON.features || []).forEach(feat => {
+        const geom = feat.geometry;
+        const props = feat.properties;
+        if (!geom) return;
+
+        let multiLines = [];
+        if (geom.type === 'LineString') {
+          multiLines = [geom.coordinates];
+        } else if (geom.type === 'MultiLineString') {
+          multiLines = geom.coordinates;
+        }
+
+        multiLines.forEach(coords => {
+          for (let i = 0; i < coords.length - 1; i++) {
+            const p1 = coords[i];
+            const p2 = coords[i + 1];
+
+            const x1 = ((p1[0] - minLon) / (maxLon - minLon) - 0.5) * meshSize;
+            const z1 = (0.5 - (p1[1] - minLat) / (maxLat - minLat)) * meshSize;
+            const c1 = Math.min(W - 1, Math.max(0, Math.round(((p1[0] - minLon) / (maxLon - minLon)) * (W - 1))));
+            const r1 = Math.min(H - 1, Math.max(0, Math.round((1.0 - (p1[1] - minLat) / (maxLat - minLat)) * (H - 1))));
+
+            const x2 = ((p2[0] - minLon) / (maxLon - minLon) - 0.5) * meshSize;
+            const z2 = (0.5 - (p2[1] - minLat) / (maxLat - minLat)) * meshSize;
+            const c2 = Math.min(W - 1, Math.max(0, Math.round(((p2[0] - minLon) / (maxLon - minLon)) * (W - 1))));
+            const r2 = Math.min(H - 1, Math.max(0, Math.round((1.0 - (p2[1] - minLat) / (maxLat - minLat)) * (H - 1))));
+
+            segments.push({
+              x1, z1, r1, c1,
+              x2, z2, r2, c2,
+              props
+            });
+          }
+        });
+      });
+
+      roadSegmentsCache = segments;
+    }
+
+    function update3DRoadNetwork() {
+      if (!is3DInitialized || !threeScene || !terrain3DData) return;
+      if (!currentRoadRiskGeoJSON) return;
+      if (!roadSegmentsCache) {
+        buildRoadSegmentsCache();
+      }
+      if (!roadSegmentsCache || roadSegmentsCache.length === 0) return;
+
+      const elev = terrain3DData.elevation;
+      const exag = parseFloat(document.getElementById('exag-slider').value);
+      const vClass = document.getElementById('vehicle-select').value;
+      const numSegs = roadSegmentsCache.length;
+
+      const positions = new Float32Array(numSegs * 6);
+      const colors = new Float32Array(numSegs * 6);
+
+      let pPtr = 0, cPtr = 0;
+
+      for (let i = 0; i < numSegs; i++) {
+        const seg = roadSegmentsCache[i];
+        const p = seg.props;
+
+        const passable = p['passable_' + vClass];
+        const danger = p.danger_score || 0;
+
+        let cr = 0.06, cg = 0.85, cb = 0.55; // Passable: Emerald
+        if (!passable) {
+          cr = 0.95; cg = 0.15; cb = 0.15; // Impassable: Vivid Crimson Red
+        } else if (danger > 0.3) {
+          cr = 0.96; cg = 0.65; cb = 0.08; // Degraded: Amber Yellow
+        }
+
+        const y1 = elev[seg.r1][seg.c1] * exag + 0.42;
+        const y2 = elev[seg.r2][seg.c2] * exag + 0.42;
+
+        positions[pPtr++] = seg.x1; positions[pPtr++] = y1; positions[pPtr++] = seg.z1;
+        positions[pPtr++] = seg.x2; positions[pPtr++] = y2; positions[pPtr++] = seg.z2;
+
+        colors[cPtr++] = cr; colors[cPtr++] = cg; colors[cPtr++] = cb;
+        colors[cPtr++] = cr; colors[cPtr++] = cg; colors[cPtr++] = cb;
+      }
+
+      if (!roadsMesh) {
+        const roadGeo = new THREE.BufferGeometry();
+        roadGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        roadGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const roadMat = new THREE.LineBasicMaterial({
+          vertexColors: true,
+          linewidth: 2.5,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false
+        });
+
+        roadsMesh = new THREE.LineSegments(roadGeo, roadMat);
+        roadsMesh.visible = isRoadNetworkVisible;
+        threeScene.add(roadsMesh);
+      } else {
+        roadsMesh.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        roadsMesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        roadsMesh.geometry.attributes.position.needsUpdate = true;
+        roadsMesh.geometry.attributes.color.needsUpdate = true;
+        roadsMesh.visible = isRoadNetworkVisible;
       }
     }
 
@@ -1108,6 +1254,9 @@
         });
       }
 
+      // Update 3D road elevations
+      update3DRoadNetwork();
+
       update3DWaterSurface();
     }
 
@@ -1144,7 +1293,7 @@
       threeContainer.style.display = 'block';
       hud3D.style.display = 'flex';
       card3D.style.display = 'flex';
-      cardVehicle.style.display = 'none';
+      cardVehicle.style.display = 'flex';
       cardRouting.style.display = 'none';
 
       init3DDigitalTwin();
@@ -1294,10 +1443,35 @@
       }
     });
 
+    // Toggle 3D Roads Layer
+    const btnToggleRoads = document.getElementById('btn-toggle-roads');
+    if (btnToggleRoads) {
+      btnToggleRoads.addEventListener('click', () => {
+        isRoadNetworkVisible = !isRoadNetworkVisible;
+        btnToggleRoads.className = isRoadNetworkVisible ? 'btn-primary' : 'btn-secondary';
+        btnToggleRoads.innerText = isRoadNetworkVisible ? '🛣️ 3D Roads: ON' : '🛣️ 3D Roads: OFF';
+        if (roadsMesh) roadsMesh.visible = isRoadNetworkVisible;
+      });
+    }
+
+    // Toggle 3D Facilities Layer
+    const btnToggleFacs = document.getElementById('btn-toggle-facs');
+    if (btnToggleFacs) {
+      btnToggleFacs.addEventListener('click', () => {
+        isFacilitiesVisible = !isFacilitiesVisible;
+        btnToggleFacs.className = isFacilitiesVisible ? 'btn-primary' : 'btn-secondary';
+        btnToggleFacs.innerText = isFacilitiesVisible ? '🏥 Facilities: ON' : '🏥 Facilities: OFF';
+        if (facilityMarkersGroup) facilityMarkersGroup.visible = isFacilitiesVisible;
+      });
+    }
+
     // Vehicle Select
     document.getElementById('vehicle-select').addEventListener('change', () => {
       loadRoadRisk();
       loadFacilities();
+      if (is3DInitialized) {
+        update3DRoadNetwork();
+      }
     });
 
     // Emergency Routing Interaction (2D)

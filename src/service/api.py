@@ -592,10 +592,14 @@ def get_3d_terrain_simulation():
                     "elev": round(float(state.dem[r_int, c_int] - min_elev), 2),
                 })
 
+    min_lon, min_lat = to_wgs84(state.affine_transform.c, state.affine_transform.f + H * state.affine_transform.e)
+    max_lon, max_lat = to_wgs84(state.affine_transform.c + W * state.affine_transform.a, state.affine_transform.f)
+
     return {
         "width": W,
         "height": H,
         "cell_size_m": 30.0,
+        "bbox": [round(float(min_lon), 5), round(float(min_lat), 5), round(float(max_lon), 5), round(float(max_lat), 5)],
         "min_elevation_m": round(min_elev, 2),
         "max_elevation_m": round(max_elev, 2),
         "elevation": relative_dem,
