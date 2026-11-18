@@ -70,8 +70,12 @@
 - [ ] **1.8** — Register for NASA EarthData account (free)
   - URL: `https://urs.earthdata.nasa.gov/`
 - [ ] **1.9** — Download GPM IMERG Final Run for August 2018 Kerala event
-- [ ] **1.10** — Register for Copernicus CDS account (free)
-- [ ] **1.11** — Download ERA5 total_precipitation for August 2018
+- [x] **1.10** — Register for Copernicus CDS account (free)
+  - URL: `https://cds.climate.copernicus.eu/`
+  - Configured `~/.cdsapirc` with personal access token
+- [x] **1.11** — Download ERA5 total_precipitation for August 2018
+  - Downloaded 744 hourly time steps for Kerala region via `scripts/download_era5.py`
+  - Saved to `data/raw/era5/era5_kerala_aug2018.nc` (0.45 MB)
 - [x] **1.11b** — Synthetic design storms and Open-Meteo forecast API support (`src/data/rainfall.py`)
 
 ### Road Network & Facilities

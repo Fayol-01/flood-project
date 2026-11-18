@@ -163,3 +163,56 @@ def export_lisflood_uniform_ascii(
 
     logger.info("Saved LISFLOOD uniform rainfall to %s", output_path)
     return output_path
+
+
+def extract_era5_rainfall(
+    nc_path: Path,
+    config: StudyAreaConfig,
+    start_date: str = "2018-08-15",
+    end_date: str = "2018-08-18",
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Extract hourly rainfall rates (mm/hr) from ERA5 NetCDF for the study area.
+
+    ERA5 'tp' is total precipitation in meters. For hourly steps, tp represents
+    the accumulated depth over that hour.
+    Returns:
+        times_sec: 1D array of time stamps (seconds from start_date)
+        rates_mm_hr: 1D array of rainfall rates (mm/hr)
+    """
+    import xarray as xr
+
+    ds = xr.open_dataset(nc_path)
+    time_coord = "valid_time" if "valid_time" in ds else "time"
+    var_name = "tp" if "tp" in ds else list(ds.data_vars)[0]
+
+    # Subset temporal window
+    subset = ds.sel({time_coord: slice(start_date, end_date)})
+
+    # Subset spatial region nearest to study area center
+    c_lat = (config.bbox_wgs84.min_lat + config.bbox_wgs84.max_lat) / 2.0
+    c_lon = (config.bbox_wgs84.min_lon + config.bbox_wgs84.max_lon) / 2.0
+
+    point_data = subset[var_name].sel(
+        latitude=c_lat,
+        longitude=c_lon,
+        method="nearest",
+    )
+
+    # Convert from meters of accumulated water per hour to mm/hr
+    # (1 m = 1000 mm; per 1 hour = rate in mm/hr)
+    rates_mm_hr = (point_data.values * 1000.0).astype(np.float32)
+    rates_mm_hr = np.maximum(0.0, rates_mm_hr)  # clip negative noise
+
+    n_steps = len(rates_mm_hr)
+    # 1 hour intervals = 3600 seconds
+    times_sec = np.arange(n_steps, dtype=np.float32) * 3600.0
+
+    logger.info(
+        "Extracted %d hourly steps from ERA5 between %s and %s (Peak rate: %.2f mm/hr)",
+        n_steps,
+        start_date,
+        end_date,
+        float(rates_mm_hr.max()),
+    )
+    return times_sec, rates_mm_hr
+

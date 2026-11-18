@@ -79,6 +79,25 @@ def test_lisflood_rain_netcdf_creation(tmp_path, sample_study_area_config):
         assert x_vals[0] < x_vals[-1]
 
 
+def test_extract_era5_rainfall(sample_study_area_config):
+    era5_path = Path("data/raw/era5/era5_kerala_aug2018.nc")
+    if not era5_path.exists():
+        pytest.skip("ERA5 file not yet downloaded")
+
+    from src.data.rainfall import extract_era5_rainfall
+
+    times_sec, rates_mm_hr = extract_era5_rainfall(
+        nc_path=era5_path,
+        config=sample_study_area_config,
+        start_date="2018-08-15",
+        end_date="2018-08-17",
+    )
+    assert len(times_sec) > 0
+    assert len(times_sec) == len(rates_mm_hr)
+    assert np.all(rates_mm_hr >= 0.0)
+    assert np.max(rates_mm_hr) > 0.0
+
+
 def test_processed_rasters_exist_and_aligned():
     proc_dir = Path("data/processed/thiruvananthapuram_central")
     dem_path = proc_dir / "dem_fabdem.tif"
@@ -101,3 +120,4 @@ def test_processed_rasters_exist_and_aligned():
         assert inf.crs == dem.crs
         assert man.transform == dem.transform
         assert inf.transform == dem.transform
+
