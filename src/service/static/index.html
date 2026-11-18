@@ -196,12 +196,28 @@
     const map = L.map('map', { zoomControl: false }).setView([8.505, 76.950], 14);
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    // CartoDB Dark Matter basemap tiles
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      subdomains: 'abcd',
+    // Free basemaps that require NO API KEY
+    const darkLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
       maxZoom: 19
     }).addTo(map);
+
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    });
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+      maxZoom: 19
+    });
+
+    // Basemap selector control
+    L.control.layers({
+      "Dark Canvas (No Key)": darkLayer,
+      "Street Map (OSM)": osmLayer,
+      "Satellite Imagery": satLayer
+    }, null, { position: 'topright' }).addTo(map);
 
     let roadLayer = L.geoJSON(null).addTo(map);
     let facilityLayer = L.geoJSON(null).addTo(map);
