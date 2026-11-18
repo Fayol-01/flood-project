@@ -1,0 +1,46 @@
+# Configuration for Neural Surrogate Model (Module 3)
+
+data:
+  study_area: "thiruvananthapuram_central"
+  data_dir: "data/training/thiruvananthapuram_central"
+  val_split: 0.2
+  seed: 42
+  in_channels: 5   # [dem, manning, infiltration, rain_t, depth_{t-1}]
+  out_channels: 1  # [depth_t]
+  cell_size_m: 30.0
+  dt_seconds: 300.0
+
+unet:
+  base_features: 32
+  kernel_size: 3
+  activation: "gelu"
+  depth_activation: "relu"
+
+fno:
+  modes1: 16
+  modes2: 16
+  width: 32
+  depth_activation: "relu"
+
+training:
+  model_type: "unet"  # "unet" or "fno"
+  epochs: 30
+  batch_size: 8
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  scheduler: "cosine"
+  mixed_precision: true
+
+loss:
+  alpha_data: 1.0
+  alpha_mass: 0.05
+  loss_type: "mse"  # "mse" or "huber"
+
+evaluation:
+  depth_thresholds: [0.05, 0.15, 0.30]
+  save_plots: true
+  output_dir: "outputs/surrogate_eval"
+
+mlflow:
+  tracking_uri: "file:./mlruns"
+  experiment_name: "flood-surrogate"

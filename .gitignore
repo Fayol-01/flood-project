@@ -47,6 +47,9 @@ outputs/figures/*
 !outputs/figures/.gitkeep
 outputs/results/*
 !outputs/results/.gitkeep
+outputs/tracking/*
+!outputs/tracking/.gitkeep
+outputs/surrogate_eval/*.png
 simulations/T025_Rain/results_rain/
 
 # Jupyter Notebook checkpoints
