@@ -67,9 +67,12 @@
 
 ### Rainfall Data
 
-- [ ] **1.8** — Register for NASA EarthData account (free)
+- [x] **1.8** — Register for NASA EarthData account (free)
   - URL: `https://urs.earthdata.nasa.gov/`
-- [ ] **1.9** — Download GPM IMERG Final Run for August 2018 Kerala event
+  - Approved GES DISC & Earthdata applications
+- [x] **1.9** — Download GPM IMERG Final Run for August 2018 Kerala event
+  - Downloaded 192 half-hourly granules (1.48 GB) for August 15–18, 2018 to `data/raw/imerg/`
+  - Verified intact with HDF5 parser in `src/data/rainfall.py::extract_imerg_rainfall`
 - [x] **1.10** — Register for Copernicus CDS account (free)
   - URL: `https://cds.climate.copernicus.eu/`
   - Configured `~/.cdsapirc` with personal access token

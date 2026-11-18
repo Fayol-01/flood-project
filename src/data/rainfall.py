@@ -216,3 +216,52 @@ def extract_era5_rainfall(
     )
     return times_sec, rates_mm_hr
 
+
+def extract_imerg_rainfall(
+    imerg_dir: Path,
+    config: StudyAreaConfig,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Extract half-hourly rainfall rates (mm/hr) from GPM IMERG HDF5 files.
+
+    Returns:
+        times_sec: 1D array of time stamps (seconds from first file)
+        rates_mm_hr: 1D array of rainfall rates (mm/hr)
+    """
+    import glob
+    import h5py
+
+    files = sorted(glob.glob(str(imerg_dir / "*.HDF5")))
+    if not files:
+        raise FileNotFoundError(f"No HDF5 files found in {imerg_dir}")
+
+    c_lat = (config.bbox_wgs84.min_lat + config.bbox_wgs84.max_lat) / 2.0
+    c_lon = (config.bbox_wgs84.min_lon + config.bbox_wgs84.max_lon) / 2.0
+
+    with h5py.File(files[0], "r") as f:
+        lat = f["Grid/lat"][:]
+        lon = f["Grid/lon"][:]
+        lat_idx = int(np.argmin(np.abs(lat - c_lat)))
+        lon_idx = int(np.argmin(np.abs(lon - c_lon)))
+
+    rates = []
+    for fp in files:
+        with h5py.File(fp, "r") as f:
+            if "precipitation" in f["Grid"]:
+                r = float(f["Grid/precipitation"][0, lon_idx, lat_idx])
+            else:
+                r = float(f["Grid/precipitationCal"][0, lon_idx, lat_idx])
+            rates.append(max(0.0, r))
+
+    rates_mm_hr = np.array(rates, dtype=np.float32)
+    # 30 minute steps = 1800 seconds
+    times_sec = np.arange(len(rates_mm_hr), dtype=np.float32) * 1800.0
+
+    logger.info(
+        "Extracted %d half-hourly steps from GPM IMERG (Peak rate: %.2f mm/hr, Total depth: %.2f mm)",
+        len(rates_mm_hr),
+        float(rates_mm_hr.max()),
+        float(np.sum(rates_mm_hr * 0.5)),
+    )
+    return times_sec, rates_mm_hr
+
+

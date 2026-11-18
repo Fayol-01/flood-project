@@ -121,3 +121,21 @@ def test_processed_rasters_exist_and_aligned():
         assert man.transform == dem.transform
         assert inf.transform == dem.transform
 
+
+def test_extract_imerg_rainfall(sample_study_area_config):
+    imerg_dir = Path("data/raw/imerg")
+    if not imerg_dir.exists() or not list(imerg_dir.glob("*.HDF5")):
+        pytest.skip("IMERG files not yet downloaded")
+
+    from src.data.rainfall import extract_imerg_rainfall
+
+    times_sec, rates_mm_hr = extract_imerg_rainfall(
+        imerg_dir=imerg_dir,
+        config=sample_study_area_config,
+    )
+    assert len(times_sec) == 192
+    assert len(rates_mm_hr) == 192
+    assert np.all(rates_mm_hr >= 0.0)
+    assert np.max(rates_mm_hr) > 0.0
+
+
