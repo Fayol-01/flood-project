@@ -417,37 +417,68 @@
       gisMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 
       gisMap.on('load', () => {
-        // Add Mapzen terrarium terrain DEM
-        gisMap.addSource('dem-terrain', {
-          type: 'raster-dem',
-          tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-          tileSize: 256,
-          maxzoom: 14,
-          encoding: 'terrarium'
-        });
+        try {
+          // Add Mapzen terrarium terrain DEM (free, no key needed)
+          gisMap.addSource('dem-terrain', {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            tileSize: 256,
+            maxzoom: 14,
+            encoding: 'terrarium'
+          });
 
-        // Set 3D terrain
-        gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+          // Set 3D terrain exaggeration
+          try {
+            gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+          } catch(terrainErr) {
+            console.warn('Terrain elevation disabled (network or API issue):', terrainErr);
+          }
 
-        // Sky layer for atmosphere
-        gisMap.setFog({
-          range: [0.5, 10],
-          color: '#a8c8e8',
-          'horizon-blend': 0.1,
-          'high-color': '#245bde',
-          'space-color': '#000000',
-          'star-intensity': 0.1
-        });
+          // Sky atmosphere (MapLibre v4 sky layer)
+          try {
+            gisMap.addLayer({
+              id: 'sky',
+              type: 'sky',
+              paint: {
+                'sky-type': 'atmosphere',
+                'sky-atmosphere-sun': [0.0, 90.0],
+                'sky-atmosphere-sun-intensity': 15,
+                'sky-atmosphere-color': '#a8c8ff'
+              }
+            });
+          } catch(skyErr) {
+            console.warn('Sky layer skipped:', skyErr);
+          }
 
-        // Add all GIS data layers
-        addFloodWaterSource();
-        addRoadNetworkSource();
+        } catch(srcErr) {
+          console.warn('DEM source error:', srcErr);
+        }
+
+        // Add flood + road GIS layers (always, regardless of terrain)
+        try { addFloodWaterSource(); } catch(e) { console.error('Flood source error:', e); }
+        try { addRoadNetworkSource(); } catch(e) { console.error('Road source error:', e); }
+
         is3DInitialized = true;
-
-        // Update with current data
         update3DGISLayers();
+
+        // Always hide loading spinner
         loading.style.display = 'none';
         document.getElementById('depth-legend').style.display = 'flex';
+      });
+
+      // Safety fallback: hide spinner after 10s no matter what
+      setTimeout(() => {
+        if (loading.style.display !== 'none') {
+          loading.style.display = 'none';
+          if (!is3DInitialized) {
+            is3DInitialized = true;
+          }
+          document.getElementById('depth-legend').style.display = 'flex';
+        }
+      }, 10000);
+
+      gisMap.on('error', (e) => {
+        console.warn('MapLibre error (non-fatal):', e.error);
       });
 
       // Mouse hover inspector
@@ -535,8 +566,7 @@
             ],
             'fill-extrusion-height': ['get', 'extruded_height'],
             'fill-extrusion-base': ['get', 'base_height'],
-            'fill-extrusion-opacity': parseFloat(document.getElementById('water-opac-slider').value),
-            'fill-extrusion-flood-light-intensity': 0.0
+            'fill-extrusion-opacity': parseFloat(document.getElementById('water-opac-slider').value)
           }
         });
         // Also add a flat water surface shimmer for shallow cells
@@ -713,14 +743,18 @@
         // Update tiles - requires style reload for raster sources
         gisMap.setStyle(buildMapStyle(mode));
         gisMap.once('style.load', () => {
-          gisMap.addSource('dem-terrain', {
-            type: 'raster-dem',
-            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-            tileSize: 256, maxzoom: 14, encoding: 'terrarium'
-          });
-          const exag = parseFloat(document.getElementById('exag-slider').value);
-          gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
-          gisMap.setFog({ range: [0.5, 10], color: '#a8c8e8', 'horizon-blend': 0.1, 'high-color': '#245bde', 'space-color': '#000000', 'star-intensity': 0.1 });
+          try {
+            gisMap.addSource('dem-terrain', {
+              type: 'raster-dem',
+              tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+              tileSize: 256, maxzoom: 14, encoding: 'terrarium'
+            });
+            const exag = parseFloat(document.getElementById('exag-slider').value);
+            gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+          } catch(e) { console.warn('Terrain re-init skipped:', e); }
+          try {
+            gisMap.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0.0,90.0], 'sky-atmosphere-sun-intensity': 15, 'sky-atmosphere-color': '#a8c8ff' } });
+          } catch(e) {}
           addFloodWaterSource();
           addRoadNetworkSource();
         });
@@ -809,7 +843,7 @@
       const v = parseFloat(e.target.value);
       document.getElementById('exag-val').innerText = `${v.toFixed(1)}x`;
       if (gisMap && is3DInitialized) {
-        gisMap.setTerrain({ source: 'dem-terrain', exaggeration: v });
+        try { gisMap.setTerrain({ source: 'dem-terrain', exaggeration: v }); } catch(err) {}
       }
     });
 
