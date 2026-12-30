@@ -1,0 +1,47 @@
+# =============================================================================
+# AI-Driven Urban Flood and Traffic Risk Simulation System
+# Cross-platform Python dependencies (Python >= 3.10)
+#
+# Install (CPU / default):
+#   pip install -r requirements.txt
+#
+# Install with CUDA 12.6 PyTorch wheels (Linux/Windows with NVIDIA GPU):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+#   pip install -r requirements.txt
+#
+# For exact pinned WSL2/CUDA 12.6 environment versions, see requirements-lock.txt.
+# For editable package install with dev tools:
+#   pip install -e ".[scripts,dev]"
+# =============================================================================
+
+# --- Deep Learning & Scientific Computing ---
+torch
+numpy
+scipy
+pandas
+
+# --- Geospatial & Hydrodynamic I/O ---
+rasterio
+geopandas
+shapely
+pyproj
+osmnx
+networkx
+xarray
+netCDF4
+h5py
+
+# --- Experiment Tracking ---
+mlflow
+
+# --- Operational API Service ---
+fastapi
+uvicorn
+pydantic
+python-dotenv
+httpx
+pyyaml
+
+# --- Evaluation & Data Download Scripts ---
+matplotlib
+cdsapi

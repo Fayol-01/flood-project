@@ -16,19 +16,30 @@ dependencies = [
     "torch",
     "numpy",
     "scipy",
+    "pandas",
     "rasterio",
     "geopandas",
     "shapely",
+    "pyproj",
     "osmnx",
     "networkx",
     "xarray",
+    "netCDF4",
+    "h5py",
+    "mlflow",
     "fastapi",
     "uvicorn",
     "pydantic",
+    "python-dotenv",
+    "httpx",
     "pyyaml",
 ]
 
 [project.optional-dependencies]
+scripts = [
+    "matplotlib",
+    "cdsapi",
+]
 dev = [
     "pytest>=7.0",
     "pytest-cov",
