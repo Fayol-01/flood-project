@@ -33,6 +33,7 @@ data/processed/*
 !data/processed/.gitkeep
 data/scenarios/*
 !data/scenarios/.gitkeep
+data/scenarios_nyc/
 data/training/*
 !data/training/.gitkeep
 models/*

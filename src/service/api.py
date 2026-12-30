@@ -23,7 +23,8 @@ from shapely.geometry import LineString, Point, Polygon, mapping
 from shapely.ops import transform
 import torch
 
-from src.emergency.graph import (
+from src.emergency.graph import (/
+
     apply_flood_to_graph,
     build_road_graph,
     find_nearest_node,
@@ -35,16 +36,42 @@ from src.planning.diff import compute_flood_diff
 from src.planning.edits import add_drain_basin, add_flood_barrier, raise_road_embankment
 from src.planning.sandbox import run_whatif_rollout
 from src.road_risk.pipeline import evaluate_road_risk
-from src.service.scheduler import fetch_openmeteo_forecast
+from src.service.scheduler import DEFAULT_LAT, DEFAULT_LON, fetch_openmeteo_forecast
 from src.uncertainty.conformal import ConformalCalibrator
 from src.uncertainty.ensemble import load_ensemble, predict_ensemble
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("flood_api")
 
-# CRS Transformers (WGS84 EPSG:4326 <-> UTM Zone 43N EPSG:32643)
+# Simulation temporal resolution (matches surrogate dt = 300s)
+SIMULATION_STEP_MINUTES = 5
+
+# CRS Transformers (default WGS84 EPSG:4326 <-> UTM Zone 43N EPSG:32643)
 to_utm = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:32643", always_xy=True).transform
 to_wgs84 = pyproj.Transformer.from_crs("EPSG:32643", "EPSG:4326", always_xy=True).transform
+
+CITY_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "thiruvananthapuram_central": {
+        "city_id": "thiruvananthapuram_central",
+        "name": "Thiruvananthapuram Central (30m FABDEM)",
+        "crs": "EPSG:32643",
+        "cell_size_m": 30.0,
+        "center_lat": 8.5050,
+        "center_lon": 76.9500,
+        "dem_file": "dem_fabdem.tif",
+        "model_dir": "models/ensemble",
+    },
+    "nyc_lower_manhattan": {
+        "city_id": "nyc_lower_manhattan",
+        "name": "New York — Lower Manhattan (2m LiDAR)",
+        "crs": "EPSG:32618",
+        "cell_size_m": 2.0,
+        "center_lat": 40.7065,
+        "center_lon": -74.0105,
+        "dem_file": "dem_lidar.tif",
+        "model_dir": "models/ensemble_nyc",
+    },
+}
 
 
 class AppState:
@@ -54,6 +81,14 @@ class AppState:
         device: torch.device = torch.device("cpu")
     else:
         device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    city_id: str = "thiruvananthapuram_central"
+    city_name: str = "Thiruvananthapuram Central (30m FABDEM)"
+    cell_size_m: float = 30.0
+    center_lat: float = 8.5050
+    center_lon: float = 76.9500
+    to_utm: Any = to_utm
+    to_wgs84: Any = to_wgs84
 
     models: List[Any] = []
     norm_stats: Dict[str, dict] = {}
@@ -80,15 +115,28 @@ class AppState:
 state = AppState()
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Load models, datasets, and road network graphs at startup."""
-    logger.info("Initializing Flood AI Service on %s...", state.device)
+def load_city_into_state(city_id: str) -> Dict[str, Any]:
+    """Load rasters, road network, facilities, and ensemble models for the given city."""
+    if city_id not in CITY_REGISTRY:
+        raise KeyError(f"Unknown city_id: {city_id}")
+
+    cfg = CITY_REGISTRY[city_id]
     base_dir = Path(__file__).resolve().parent.parent.parent
+    proc_dir = base_dir / "data" / "processed" / city_id
+    if not proc_dir.exists():
+        raise FileNotFoundError(f"Processed data directory not found: {proc_dir}")
+
+    state.city_id = city_id
+    state.city_name = cfg["name"]
+    state.crs = cfg["crs"]
+    state.cell_size_m = float(cfg["cell_size_m"])
+    state.center_lat = float(cfg["center_lat"])
+    state.center_lon = float(cfg["center_lon"])
+    state.to_utm = pyproj.Transformer.from_crs("EPSG:4326", state.crs, always_xy=True).transform
+    state.to_wgs84 = pyproj.Transformer.from_crs(state.crs, "EPSG:4326", always_xy=True).transform
 
     # 1. Load rasters
-    proc_dir = base_dir / "data" / "processed" / "thiruvananthapuram_central"
-    dem_path = proc_dir / "dem_fabdem.tif"
+    dem_path = proc_dir / cfg["dem_file"]
     man_path = proc_dir / "manning_n.tif"
     inf_path = proc_dir / "infiltration.tif"
 
@@ -100,7 +148,7 @@ async def lifespan(app: FastAPI):
             state.manning = src.read(1).astype(np.float32)
         with rasterio.open(inf_path) as src:
             state.infiltration = src.read(1).astype(np.float32)
-        logger.info("Loaded study area rasters: shape %s", state.dem.shape)
+        logger.info("Loaded [%s] rasters: shape %s @ %.1fm", city_id, state.dem.shape, state.cell_size_m)
 
     # 2. Load road network & facilities
     roads_path = proc_dir / "roads.gpkg"
@@ -108,23 +156,24 @@ async def lifespan(app: FastAPI):
 
     if roads_path.exists():
         state.roads_gdf = gpd.read_file(roads_path)
-        logger.info("Loaded %d road segments.", len(state.roads_gdf))
+        logger.info("Loaded %d road segments for %s.", len(state.roads_gdf), city_id)
         state.road_graph = build_road_graph(state.roads_gdf)
         state.entry_nodes = identify_boundary_entry_nodes(state.road_graph)
 
     if fac_path.exists():
         state.facilities_gdf = gpd.read_file(fac_path)
-        logger.info("Loaded %d facilities.", len(state.facilities_gdf))
+        logger.info("Loaded %d facilities for %s.", len(state.facilities_gdf), city_id)
 
-    # 3. Load ensemble models & norm stats
-    ensemble_dir = base_dir / "models" / "ensemble"
+    # 3. Load city-specific ensemble (fallback to default models/ensemble)
+    ensemble_dir = base_dir / cfg["model_dir"]
+    if not list(ensemble_dir.glob("member_*/best.pt")):
+        ensemble_dir = base_dir / "models" / "ensemble"
+
     cal_path = ensemble_dir / "conformal_calibrator.json"
-    if cal_path.exists():
-        state.conformal_calibrator = ConformalCalibrator.load(cal_path)
+    state.conformal_calibrator = ConformalCalibrator.load(cal_path) if cal_path.exists() else None
 
     member_paths = sorted(ensemble_dir.glob("member_*/best.pt"))
     if not member_paths:
-        # Fallback to single best unet
         single_best = base_dir / "models" / "surrogate" / "unet" / "best.pt"
         if single_best.exists():
             member_paths = [single_best]
@@ -138,12 +187,12 @@ async def lifespan(app: FastAPI):
             if stats_p.exists():
                 with open(stats_p, "r") as f:
                     state.norm_stats = json.load(f)
-            logger.info("Ensemble models loaded successfully (%d members).", len(state.models))
+            logger.info("Loaded %d ensemble members from %s.", len(state.models), ensemble_dir)
         except Exception as e:
             logger.warning("Failed to load ensemble: %s", e)
 
-    # 4. Initialize default baseline forecast rollout (6 hours design storm)
-    init_rain = np.array([0.0, 15.0, 45.0, 90.0, 50.0, 10.0], dtype=np.float32)
+    # 4. Initialize baseline 1-hour design storm rollout (5-min steps)
+    init_rain = np.array([0.0, 5.0, 15.0, 30.0, 55.0, 90.0, 75.0, 50.0, 30.0, 18.0, 10.0, 4.0], dtype=np.float32)
     if state.dem is not None and state.models and state.norm_stats:
         mean_r, std_r = run_whatif_rollout(
             edited_dem=state.dem,
@@ -156,18 +205,46 @@ async def lifespan(app: FastAPI):
         )
         state.current_depth_series = mean_r
         if state.conformal_calibrator:
-            lower, upper = state.conformal_calibrator.predict_interval(mean_r, std_r)
+            _, upper = state.conformal_calibrator.predict_interval(mean_r, std_r)
             state.current_upper_depth_series = upper
         else:
             state.current_upper_depth_series = mean_r + 1.645 * std_r
         state.current_confidence_masks = std_r < 0.10
+        cell_area_ha = (state.cell_size_m ** 2) / 10000.0
         state.forecast_meta = {
-            "source": "Default 6-hour Design Storm (Peak 90 mm/hr)",
+            "city_id": city_id,
+            "mode": "Scenario Simulation",
+            "source": f"Default 1-hour Design Storm ({cfg['name']}, 5-min steps)",
             "time_steps": len(init_rain),
+            "step_minutes": SIMULATION_STEP_MINUTES,
+            "rainfall_values": [float(v) for v in init_rain],
             "peak_depth_m": float(np.max(mean_r)),
+            "inundated_area_ha": float(np.sum(np.max(mean_r, axis=0) >= 0.05) * cell_area_ha),
         }
-        logger.info("Default baseline forecast rollout initialized.")
 
+    H, W = state.dem.shape
+    min_lon, min_lat = state.to_wgs84(state.affine_transform.c, state.affine_transform.f + H * state.affine_transform.e)
+    max_lon, max_lat = state.to_wgs84(state.affine_transform.c + W * state.affine_transform.a, state.affine_transform.f)
+    return {
+        "city_id": city_id,
+        "name": cfg["name"],
+        "crs": state.crs,
+        "cell_size_m": state.cell_size_m,
+        "center_lat": state.center_lat,
+        "center_lon": state.center_lon,
+        "bbox": [round(float(min_lon), 5), round(float(min_lat), 5), round(float(max_lon), 5), round(float(max_lat), 5)],
+        "width": W,
+        "height": H,
+        "forecast_meta": state.forecast_meta,
+    }
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Load models, datasets, and road network graphs at startup."""
+    logger.info("Initializing Flood AI Service on %s...", state.device)
+    load_city_into_state("thiruvananthapuram_central")
+    logger.info("Default baseline forecast rollout initialized.")
     yield
     logger.info("Shutting down Flood AI Service.")
 
@@ -219,39 +296,88 @@ class ForecastRequest(BaseModel):
 SCENARIO_PRESETS = {
     "live": {
         "name": "Real-Time Open-Meteo Nowcast",
-        "description": "Live satellite & numerical weather prediction forecast for Thiruvananthapuram Central (next 6-12 hours)",
+        "description": "Live satellite & numerical weather prediction forecast (5-min interpolated steps)",
         "type": "realtime",
         "peak_mm_hr": "Dynamic (Live)",
     },
     "august2018": {
         "name": "August 2018 Kerala Mega-Flood (GPM IMERG)",
-        "description": "NASA satellite-measured convective cloudburst from August 15-18, 2018 historical disaster",
+        "description": "NASA satellite-measured convective cloudburst from August 15-18, 2018 historical disaster (5-min steps)",
         "type": "historical",
-        "hyetograph": [4.2, 11.5, 26.8, 38.4, 29.1, 14.2, 8.5, 3.1],
+        "city": "thiruvananthapuram_central",
+        "hyetograph": [2.0, 4.2, 8.5, 11.5, 19.0, 26.8, 38.4, 33.5, 29.1, 21.0, 14.2, 8.5],
         "peak_mm_hr": 38.4,
+    },
+    "ida2021": {
+        "name": "Hurricane Ida (Sep 2021 NYC Record Cloudburst)",
+        "description": "NOAA Central Park record 80 mm/hr (3.15 in/hr) urban flash flood event (5-min steps)",
+        "type": "historical",
+        "city": "nyc_lower_manhattan",
+        "hyetograph": [5.0, 12.0, 22.0, 38.0, 58.0, 80.0, 68.0, 52.0, 42.0, 28.0, 16.0, 8.0],
+        "peak_mm_hr": 80.0,
+    },
+    "sandy2012": {
+        "name": "Hurricane Sandy (Oct 2012 NYC Extreme Deluge)",
+        "description": "Severe coastal storm forcing across Lower Manhattan waterfront (5-min steps)",
+        "type": "historical",
+        "city": "nyc_lower_manhattan",
+        "hyetograph": [10.0, 20.0, 35.0, 52.0, 72.0, 95.0, 115.0, 90.0, 65.0, 45.0, 28.0, 15.0],
+        "peak_mm_hr": 115.0,
     },
     "10yr": {
         "name": "10-Year Return Period Storm",
-        "description": "Standard monsoon heavy rainfall event (moderate urban waterlogging)",
+        "description": "Standard monsoon heavy rainfall event (moderate urban waterlogging, 5-min steps)",
         "type": "design_storm",
-        "hyetograph": [0.0, 10.0, 30.0, 45.0, 20.0, 5.0],
+        "hyetograph": [0.0, 4.0, 10.0, 18.0, 30.0, 45.0, 36.0, 26.0, 20.0, 12.0, 7.0, 3.0],
         "peak_mm_hr": 45.0,
     },
     "50yr": {
         "name": "50-Year Extreme Cloudburst",
-        "description": "Severe tropical convective storm overwhelming urban storm drains",
+        "description": "Severe tropical convective storm overwhelming urban storm drains (5-min steps)",
         "type": "design_storm",
-        "hyetograph": [0.0, 15.0, 45.0, 90.0, 50.0, 10.0],
+        "hyetograph": [0.0, 5.0, 15.0, 30.0, 55.0, 90.0, 75.0, 50.0, 30.0, 18.0, 10.0, 4.0],
         "peak_mm_hr": 90.0,
     },
     "100yr": {
         "name": "100-Year Catastrophic Deluge",
-        "description": "Extreme 100-year disaster benchmark across low-lying floodplains",
+        "description": "Extreme 100-year disaster benchmark across low-lying floodplains (5-min steps)",
         "type": "design_storm",
-        "hyetograph": [0.0, 25.0, 75.0, 150.0, 80.0, 20.0],
+        "hyetograph": [0.0, 10.0, 25.0, 50.0, 95.0, 150.0, 125.0, 85.0, 55.0, 32.0, 18.0, 8.0],
         "peak_mm_hr": 150.0,
     },
 }
+
+
+class CitySelectRequest(BaseModel):
+    city_id: str
+
+
+@app.get("/api/cities")
+def list_cities():
+    """List available study areas/cities with their active state."""
+    base_dir = Path(__file__).resolve().parent.parent.parent
+    available = []
+    for cid, cfg in CITY_REGISTRY.items():
+        if (base_dir / "data" / "processed" / cid).exists():
+            available.append({
+                "city_id": cid,
+                "name": cfg["name"],
+                "cell_size_m": cfg["cell_size_m"],
+                "center_lat": cfg["center_lat"],
+                "center_lon": cfg["center_lon"],
+            })
+    return {"active_city_id": state.city_id, "cities": available}
+
+
+@app.post("/api/city/select")
+def select_city(req: CitySelectRequest):
+    """Switch active study area/city and initialize baseline forecast."""
+    if req.city_id not in CITY_REGISTRY:
+        raise HTTPException(status_code=404, detail=f"Unknown city_id: {req.city_id}")
+    try:
+        return load_city_into_state(req.city_id)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @app.get("/api/scenarios")
@@ -269,13 +395,38 @@ async def trigger_forecast(req: ForecastRequest):
     preset = (req.scenario_preset or "").lower()
 
     if req.mode == "realtime" or req.use_live_openmeteo or preset == "live":
-        om_data = await fetch_openmeteo_forecast()
-        precip = [float(p) for p in om_data.get("precipitation_mm_hr", [])[:6]]
-        if not precip or sum(precip) == 0:
-            # If current hour is dry, provide typical active convective precipitation for demonstration
-            precip = [0.5, 4.0, 18.5, 28.0, 12.0, 2.5]
-        rain = np.array(precip, dtype=np.float32)
-        source = f"Real-Time Open-Meteo Forecast (Live Weather @ {DEFAULT_LAT}N, {DEFAULT_LON}E)"
+        om_data = await fetch_openmeteo_forecast(lat=state.center_lat, lon=state.center_lon)
+        hourly_precip = [float(p) for p in om_data.get("precipitation_mm_hr", [])[:2]]
+        if not hourly_precip:
+        res_min = int(om_data.get("resolution_minutes", 60))
+        raw_precip = [float(p) for p in om_data.get("precipitation_mm_hr", [])]
+        if res_min == 15 and len(raw_precip) >= 2:
+            # 4 x 15-min steps = 1 hour -> interpolate to 12 x 5-min steps
+            window = raw_precip[:4]
+            rain = np.interp(
+                np.linspace(0.0, len(window) - 1, 12),
+                np.arange(len(window), dtype=np.float32),
+                np.array(window, dtype=np.float32),
+            ).astype(np.float32)
+        elif len(raw_precip) >= 2:
+            window = raw_precip[:2]
+            rain = np.interp(np.linspace(0.0, 1.0, 12), [0.0, 1.0], window).astype(np.float32)
+        elif len(raw_precip) == 1:
+            rain = np.full(12, raw_precip[0], dtype=np.float32)
+        else:
+            rain = np.zeros(12, dtype=np.float32)
+        elif len(hourly_precip) == 1:
+            rain = np.full(12, hourly_precip[0], dtype=np.float32)
+        else:
+            # Interpolate hourly Open-Meteo rates to 12 five-minute steps (1 hour)
+            rain = np.interp(np.linspace(0.0, 1.0, 12), [0.0, 1.0], hourly_precip[:2]).astype(np.float32)
+        mean_rain = float(np.mean(rain))
+        if not om_data.get("live", True):
+            source = f"Real-Time Open-Meteo Unreachable (Dry Fallback @ {state.center_lat:.2f}N, {state.center_lon:.2f}E)"
+        elif float(np.sum(rain)) == 0.0:
+            source = f"Real-Time Open-Meteo (Dry / 0.0 mm/hr @ {state.center_lat:.2f}N, {state.center_lon:.2f}E)"
+        else:
+            source = f"Real-Time Open-Meteo Live ({mean_rain:.1f} mm/hr avg, 5-min steps @ {state.center_lat:.2f}N, {state.center_lon:.2f}E)"
         sim_mode = "Real-Time Forecast"
     elif preset in SCENARIO_PRESETS and "hyetograph" in SCENARIO_PRESETS[preset]:
         rain = np.array(SCENARIO_PRESETS[preset]["hyetograph"], dtype=np.float32)
@@ -291,15 +442,19 @@ async def trigger_forecast(req: ForecastRequest):
         source = SCENARIO_PRESETS["50yr"]["name"]
         sim_mode = "Scenario Simulation"
 
-    mean_r, std_r = run_whatif_rollout(
-        edited_dem=state.dem,
-        manning=state.manning,
-        infiltration=state.infiltration,
-        rainfall_series=rain,
-        models=state.models,
-        norm_stats=state.norm_stats,
-        device=state.device,
-    )
+    if float(np.sum(rain)) <= 0.0:
+        mean_r = np.zeros((len(rain), *state.dem.shape), dtype=np.float32)
+        std_r = np.zeros_like(mean_r)
+    else:
+        mean_r, std_r = run_whatif_rollout(
+            edited_dem=state.dem,
+            manning=state.manning,
+            infiltration=state.infiltration,
+            rainfall_series=rain,
+            models=state.models,
+            norm_stats=state.norm_stats,
+            device=state.device,
+        )
 
     state.current_depth_series = mean_r
     if state.conformal_calibrator:
@@ -309,13 +464,16 @@ async def trigger_forecast(req: ForecastRequest):
         state.current_upper_depth_series = mean_r + 1.645 * std_r
     state.current_confidence_masks = std_r < 0.10
 
+    cell_area_ha = (state.cell_size_m ** 2) / 10000.0
     state.forecast_meta = {
+        "city_id": state.city_id,
         "mode": sim_mode,
         "source": source,
         "time_steps": len(rain),
+        "step_minutes": SIMULATION_STEP_MINUTES,
         "rainfall_values": [float(v) for v in rain],
         "peak_depth_m": float(np.max(mean_r)),
-        "inundated_area_ha": float(np.sum(np.max(mean_r, axis=0) >= 0.05) * 0.09),
+        "inundated_area_ha": float(np.sum(np.max(mean_r, axis=0) >= 0.05) * cell_area_ha),
     }
 
     return state.forecast_meta
@@ -369,9 +527,9 @@ def compute_route(req: RouteRequest):
     if state.road_graph is None or state.current_depth_series is None:
         raise HTTPException(status_code=503, detail="Road network or forecast not available.")
 
-    # Reproject WGS84 to UTM Zone 43N
-    o_x, o_y = to_utm(req.origin[0], req.origin[1])
-    d_x, d_y = to_utm(req.destination[0], req.destination[1])
+    # Reproject WGS84 to active city UTM
+    o_x, o_y = state.to_utm(req.origin[0], req.origin[1])
+    d_x, d_y = state.to_utm(req.destination[0], req.destination[1])
 
     t_idx = min(max(0, req.time_step), len(state.current_depth_series) - 1)
     depth_grid = state.current_depth_series[t_idx]
@@ -401,7 +559,7 @@ def compute_route(req: RouteRequest):
 
     # Reproject route geometry back to WGS84 for mapping
     geom_utm = route_res["geometry"]
-    geom_wgs84 = transform(to_wgs84, geom_utm)
+    geom_wgs84 = transform(state.to_wgs84, geom_utm)
 
     return {
         "success": True,
@@ -459,8 +617,8 @@ def get_facility_isochrone(facility_name: Optional[str] = None, cutoffs: str = "
             target_geom = sub.geometry.iloc[0]
 
     if target_geom is None:
-        # Pick Dr Govindans Hospital or first facility
-        target_geom = state.facilities_gdf.geometry.iloc[1]
+        idx = 1 if len(state.facilities_gdf) > 1 else 0
+        target_geom = state.facilities_gdf.geometry.iloc[idx]
 
     pt = target_geom if isinstance(target_geom, Point) else target_geom.centroid
     node = find_nearest_node(state.road_graph, pt)
@@ -472,7 +630,7 @@ def get_facility_isochrone(facility_name: Optional[str] = None, cutoffs: str = "
     # Format as GeoJSON FeatureCollection in WGS84
     features = []
     for cutoff, poly in isochrones.items():
-        poly_wgs84 = transform(to_wgs84, poly)
+        poly_wgs84 = transform(state.to_wgs84, poly)
         features.append({
             "type": "Feature",
             "properties": {"cutoff_sec": cutoff, "cutoff_min": cutoff // 60},
@@ -500,8 +658,8 @@ def apply_planning_intervention(req: PlanningEditRequest):
 
     if req.intervention_type == "drain" and req.bounds and len(req.bounds) == 4:
         # Convert WGS84 bounds to UTM
-        minx_u, miny_u = to_utm(req.bounds[0], req.bounds[1])
-        maxx_u, maxy_u = to_utm(req.bounds[2], req.bounds[3])
+        minx_u, miny_u = state.to_utm(req.bounds[0], req.bounds[1])
+        maxx_u, maxy_u = state.to_utm(req.bounds[2], req.bounds[3])
         edited_dem = add_drain_basin(
             edited_dem,
             bounds=(minx_u, miny_u, maxx_u, maxy_u),
@@ -509,7 +667,7 @@ def apply_planning_intervention(req: PlanningEditRequest):
             depression_depth_m=req.magnitude_m,
         )
     elif req.intervention_type in ("barrier", "embankment") and req.line and len(req.line) >= 2:
-        utm_pts = [to_utm(pt[0], pt[1]) for pt in req.line]
+        utm_pts = [state.to_utm(pt[0], pt[1]) for pt in req.line]
         line_geom = LineString(utm_pts)
         if req.intervention_type == "barrier":
             edited_dem = add_flood_barrier(
@@ -541,7 +699,7 @@ def apply_planning_intervention(req: PlanningEditRequest):
     )
 
     baseline = state.current_depth_series[:len(rain)] if state.current_depth_series is not None else np.zeros_like(mean_edited)
-    diff = compute_flood_diff(baseline_depth=baseline, edited_depth=mean_edited)
+    diff = compute_flood_diff(baseline_depth=baseline, edited_depth=mean_edited, cell_size_m=state.cell_size_m)
 
     # Clean out ndarray for JSON response
     del diff["delta_depth"]
@@ -592,20 +750,33 @@ def get_3d_terrain_simulation():
                     "elev": round(float(state.dem[r_int, c_int] - min_elev), 2),
                 })
 
-    min_lon, min_lat = to_wgs84(state.affine_transform.c, state.affine_transform.f + H * state.affine_transform.e)
-    max_lon, max_lat = to_wgs84(state.affine_transform.c + W * state.affine_transform.a, state.affine_transform.f)
+    min_lon, min_lat = state.to_wgs84(state.affine_transform.c, state.affine_transform.f + H * state.affine_transform.e)
+    max_lon, max_lat = state.to_wgs84(state.affine_transform.c + W * state.affine_transform.a, state.affine_transform.f)
 
     return {
+        "city_id": state.city_id,
+        "name": state.city_name,
         "width": W,
         "height": H,
-        "cell_size_m": 30.0,
+        "cell_size_m": state.cell_size_m,
+        "center_lat": state.center_lat,
+        "center_lon": state.center_lon,
         "bbox": [round(float(min_lon), 5), round(float(min_lat), 5), round(float(max_lon), 5), round(float(max_lat), 5)],
         "min_elevation_m": round(min_elev, 2),
         "max_elevation_m": round(max_elev, 2),
         "elevation": relative_dem,
         "depth_series": depth_series,
         "time_steps": len(depth_series),
+        "step_minutes": state.forecast_meta.get("step_minutes", SIMULATION_STEP_MINUTES),
         "facilities": fac_list[:30],
+    }
+
+
+@app.get("/api/config")
+def get_client_config():
+    """Return non-secret or client-scoped runtime configuration from .env."""
+    return {
+        "cesium_token": os.getenv("CESIUM_ION_TOKEN", ""),
     }
 
 

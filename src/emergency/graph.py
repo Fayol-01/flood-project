@@ -86,8 +86,10 @@ def build_road_graph(roads_gdf: gpd.GeoDataFrame) -> nx.DiGraph:
             "geometry": geom,
         }
 
-        # Add directed edge u -> v
+        # Add directed edge u -> v (and reverse v -> u for undirected/non-OSMnx road layers)
         G.add_edge(u_id, v_id, **edge_attrs)
+        if u is None or (isinstance(u, float) and np.isnan(u)):
+            G.add_edge(v_id, u_id, **edge_attrs)
 
         # Check if bidirectional (oneway is False or 0)
         oneway = row.get("oneway", False)

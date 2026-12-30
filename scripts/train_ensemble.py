@@ -22,6 +22,8 @@ def main():
     parser = argparse.ArgumentParser(description="Train Deep Ensemble and calibrate conformal intervals")
     parser.add_argument("--k", type=int, default=5, help="Number of ensemble members")
     parser.add_argument("--epochs", type=int, default=15, help="Epochs per member")
+    parser.add_argument("--batch-size", type=int, default=8, help="Training batch size")
+    parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
     parser.add_argument("--data-dir", type=str, default="data/training/thiruvananthapuram_central")
     parser.add_argument("--output-dir", type=str, default="models/ensemble")
     args = parser.parse_args()
@@ -43,6 +45,8 @@ def main():
             epochs=args.epochs,
             batch_size=8,
             lr=1e-3,
+            batch_size=args.batch_size,
+            lr=args.lr,
             seed=seed,
             output_model_dir=out_dir,
             experiment_name="flood-ensemble",

@@ -32,6 +32,7 @@ def test_forecast_endpoint(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["time_steps"] == 4
+    assert data["step_minutes"] == 5
     assert "peak_depth_m" in data
 
 
@@ -87,6 +88,7 @@ def test_forecast_scenario_preset(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["mode"] == "Scenario Simulation"
+    assert data["step_minutes"] == 5
     assert "peak_depth_m" in data
 
 

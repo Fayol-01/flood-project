@@ -5,54 +5,413 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Urban Flood AI Digital Twin | Thiruvananthapuram</title>
-  <!-- Leaflet CSS for 2D map -->
+  <!-- Leaflet 2D -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- MapLibre GL JS v4 for GIS 3D terrain -->
+  <!-- MapLibre GL 3D terrain -->
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.5.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <!-- CesiumJS 3D globe -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.122/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f8fafc; overflow: hidden; height: 100vh; display: flex; }
-    #sidebar { width: 420px; height: 100vh; background: #1e293b; border-right: 1px solid #334155; padding: 18px; overflow-y: auto; z-index: 1000; box-shadow: 4px 0 16px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 16px; }
-    #view-container { flex: 1; height: 100vh; position: relative; background: #0b0f19; }
-    #map { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
-    #gis3d-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: none; }
-    h1 { font-size: 1.25rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 8px; }
-    .badge { background: #0369a1; color: #e0f2fe; font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; text-transform: uppercase; }
-    .subtitle { font-size: 0.8rem; color: #94a3b8; line-height: 1.4; }
-    .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .card-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
-    .btn-primary { background: #0369a1; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 600; width: 100%; transition: background 0.15s; }
-    .btn-primary:hover { background: #0284c7; }
-    .btn-secondary { background: #334155; color: #cbd5e1; border: none; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 500; width: 100%; transition: background 0.15s; }
-    .btn-secondary:hover { background: #475569; }
-    .btn-active { background: #7c3aed !important; color: #fff !important; }
-    select, input[type=range] { width: 100%; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 7px 10px; font-size: 0.8rem; }
-    label { font-size: 0.75rem; color: #94a3b8; }
-    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .stat-box { background: #1e293b; border-radius: 8px; padding: 10px; text-align: center; border: 1px solid #334155; }
-    .stat-val { font-size: 1.1rem; font-weight: 700; color: #38bdf8; }
-    .stat-lbl { font-size: 0.65rem; color: #94a3b8; margin-top: 2px; }
-    .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; }
-    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
-    /* 3D HUD overlay */
-    #hud-3d { position: absolute; top: 20px; right: 20px; background: rgba(15,23,42,0.9); backdrop-filter: blur(8px); border: 1px solid #334155; border-radius: 10px; padding: 14px; color: #f8fafc; font-size: 0.8rem; display: none; flex-direction: column; gap: 8px; z-index: 1000; width: 260px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
-    #hud-3d .hud-title { font-weight: 700; color: #38bdf8; font-size: 0.85rem; text-transform: uppercase; }
-    /* GIS 3D loading overlay */
-    #gis3d-loading { position: absolute; inset: 0; background: rgba(11,15,25,0.8); display: none; align-items: center; justify-content: center; z-index: 2000; flex-direction: column; gap: 12px; color: #38bdf8; font-size: 0.9rem; font-weight: 600; }
-    .spinner { width: 40px; height: 40px; border: 4px solid #334155; border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    /* Leaflet popup overrides */
-    .leaflet-popup-content-wrapper { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; }
-    .leaflet-popup-tip { background: #1e293b; }
-    /* MapLibre compass hide */
-    .maplibregl-ctrl-compass { display: none; }
-    /* MapLibre attribution */
-    .maplibregl-ctrl-attrib { font-size: 10px !important; }
-    /* Flood depth legend bar in 3D */
-    #depth-legend { position: absolute; bottom: 24px; right: 20px; background: rgba(15,23,42,0.88); border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; z-index: 1000; display: none; font-size: 0.72rem; color: #cbd5e1; gap: 4px; flex-direction: column; }
-    #depth-legend .bar { height: 10px; border-radius: 3px; background: linear-gradient(to right, #06b6d4, #0ea5e9, #f59e0b, #ef4444, #7c3aed); margin: 4px 0; width: 180px; }
-    #depth-legend .labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: #94a3b8; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+    }
+
+    #sidebar {
+      width: 420px;
+      height: 100vh;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      padding: 18px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    #view-container {
+      flex: 1;
+      height: 100vh;
+      position: relative;
+      background: #0b0f19;
+    }
+
+    #map,
+    #gis3d-container,
+    #cesium-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #map {
+      display: block;
+    }
+
+    #gis3d-container,
+    #cesium-container {
+      display: none;
+    }
+
+    /* Override Cesium toolbar / credits to match dark theme */
+    .cesium-widget-credits {
+      display: none !important;
+    }
+
+    .cesium-viewer-toolbar {
+      top: 10px !important;
+      right: 10px !important;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      background: #0369a1;
+      color: #e0f2fe;
+      font-size: 0.65rem;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: #94a3b8;
+    }
+
+    .btn-primary {
+      background: #0369a1;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      width: 100%;
+      transition: background .15s;
+    }
+
+    .btn-primary:hover {
+      background: #0284c7;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: #cbd5e1;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 500;
+      width: 100%;
+      transition: background .15s;
+    }
+
+    .btn-secondary:hover {
+      background: #475569;
+    }
+
+    .btn-active {
+      background: #7c3aed !important;
+      color: #fff !important;
+    }
+
+    .btn-cesium {
+      background: #1a3a5c;
+      color: #7dd3fc;
+      border: 1px solid #0ea5e9;
+      border-radius: 6px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      width: 100%;
+      transition: background .15s;
+    }
+
+    .btn-cesium:hover,
+    .btn-cesium.active {
+      background: #0ea5e9;
+      color: #fff;
+    }
+
+    select,
+    input[type=range] {
+      width: 100%;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    label {
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .stat-box {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 9px;
+      text-align: center;
+      border: 1px solid #334155;
+    }
+
+    .stat-val {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .stat-lbl {
+      font-size: 0.62rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* HUD overlay */
+    #hud-3d {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      color: #f8fafc;
+      font-size: 0.78rem;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 1000;
+      width: 250px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #hud-3d .hud-title {
+      font-weight: 700;
+      color: #38bdf8;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+    }
+
+    /* Cesium HUD */
+    #hud-cesium {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: rgba(10, 20, 40, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid #0ea5e9;
+      border-radius: 10px;
+      padding: 12px;
+      color: #f8fafc;
+      font-size: 0.78rem;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 1000;
+      width: 270px;
+    }
+
+    #hud-cesium .hud-title {
+      font-weight: 700;
+      color: #7dd3fc;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+    }
+
+    /* Loading spinner */
+    #gis3d-loading,
+    #cesium-loading {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 15, 25, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      flex-direction: column;
+      gap: 12px;
+      color: #38bdf8;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    #cesium-loading {
+      color: #7dd3fc;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid #334155;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    .spinner-cesium {
+      border-top-color: #0ea5e9;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    #depth-legend,
+    #depth-legend-cesium {
+      position: absolute;
+      bottom: 20px;
+      right: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 9px 12px;
+      z-index: 1000;
+      display: none;
+      font-size: 0.7rem;
+      color: #cbd5e1;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #depth-legend-cesium {
+      border-color: #0ea5e9;
+    }
+
+    .depth-bar {
+      height: 9px;
+      border-radius: 3px;
+      background: linear-gradient(to right, #06b6d4, #0ea5e9, #f59e0b, #ef4444, #7c3aed);
+      margin: 3px 0;
+      width: 175px;
+    }
+
+    .depth-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.63rem;
+      color: #94a3b8;
+    }
+
+    /* Leaflet overrides */
+    .leaflet-popup-content-wrapper {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+    }
+
+    .leaflet-popup-tip {
+      background: #1e293b;
+    }
+
+    /* View mode selector bar */
+    .view-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      background: #0f172a;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .view-tab {
+      padding: 6px 4px;
+      font-size: 0.72rem;
+      text-align: center;
+      border-radius: 5px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 500;
+      transition: all .15s;
+    }
+
+    .view-tab.active {
+      background: #0369a1;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .view-tab.cesium-tab.active {
+      background: #0c4a6e;
+      border: 1px solid #0ea5e9;
+      color: #7dd3fc;
+    }
   </style>
 </head>
 
@@ -60,101 +419,182 @@
   <div id="sidebar">
     <div>
       <h1>FloodAI Twin <span class="badge">Deep Ensemble</span></h1>
-      <p class="subtitle">Thiruvananthapuram Central Catchment (20.25 km&sup2; &middot; 30m grid) &middot; Physics-AI Surrogate + GIS 3D</p>
+      <p class="subtitle" id="city-subtitle">Thiruvananthapuram Central (20.25 km&sup2; &middot; 30m grid) &middot;
+        Physics-AI + GIS +
+        CesiumJS</p>
     </div>
 
-    <!-- Mode Switcher -->
-    <div style="display:flex; gap:6px; background:#0f172a; padding:4px; border-radius:8px; border:1px solid #334155;">
-      <button id="btn-mode-2d" class="btn-primary" style="flex:1; padding:7px; font-size:0.8rem;">2D GIS Map</button>
-      <button id="btn-mode-3d" class="btn-secondary" style="flex:1; padding:7px; font-size:0.8rem;">3D Digital Twin</button>
+    <!-- City / Study Area Selector -->
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">Study Area /
+        City</label>
+      <select id="city-select" onchange="switchCity(this.value)" style="border-color:#0ea5e9;font-weight:600;">
+        <option value="thiruvananthapuram_central" selected>Thiruvananthapuram Central (30m FABDEM)</option>
+        <option value="nyc_lower_manhattan">New York — Lower Manhattan (2m LiDAR)</option>
+      </select>
+    </div>
+
+    <!-- 3-way view switcher -->
+    <div class="view-tabs">
+      <button class="view-tab active" id="tab-2d" onclick="switchView('2d')">&#128506; 2D GIS Map</button>
+      <button class="view-tab" id="tab-3d" onclick="switchView('3d')">&#127757; 3D Terrain</button>
+      <button class="view-tab cesium-tab" id="tab-cesium" onclick="switchView('cesium')">&#127968; 3D Buildings</button>
     </div>
 
     <!-- Operational Mode -->
     <div class="card">
       <div class="card-title">Operational Intelligence Mode</div>
-      <div style="display:flex; gap:6px;">
-        <button id="btn-tab-realtime" class="btn-primary" style="flex:1; padding:6px; font-size:0.75rem;">&#128752; Real-Time Forecast</button>
-        <button id="btn-tab-sim" class="btn-secondary" style="flex:1; padding:6px; font-size:0.75rem;">&#9881; Flood Simulation</button>
+      <div style="display:flex;gap:5px;">
+        <button id="btn-tab-realtime" class="btn-primary" style="flex:1;padding:5px;font-size:0.72rem;"
+          onclick="setOpMode('realtime')">&#128752; Real-Time</button>
+        <button id="btn-tab-sim" class="btn-secondary" style="flex:1;padding:5px;font-size:0.72rem;"
+          onclick="setOpMode('sim')">&#9881; Simulation</button>
       </div>
-      <!-- Real-Time Panel -->
-      <div id="panel-realtime" style="display:flex; flex-direction:column; gap:8px;">
-        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">Live automated meteorological sync from Open-Meteo for Thiruvananthapuram (8.50&deg;N, 76.95&deg;E).</p>
-        <div style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.75rem; border-left:3px solid #38bdf8;">
-          <div><strong>Feed:</strong> Open-Meteo Satellite/NWP</div>
-          <div><strong>API Status:</strong> <span style="color:#10b981; font-weight:600;">Active Online (Free)</span></div>
-        </div>
-        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">&#9889; Fetch Live Weather &amp; Predict</button>
+      <div id="panel-realtime" style="display:flex;flex-direction:column;gap:7px;">
+        <p id="realtime-coords-note" style="font-size:0.72rem;color:#94a3b8;">Live sync from Open-Meteo (8.50&deg;N,
+          76.95&deg;E). Free &amp;
+          keyless.</p>
+        <button id="btn-run-realtime" class="btn-primary" style="font-weight:700;">&#9889; Fetch Live Weather &amp;
+          Predict</button>
       </div>
-      <!-- Scenario Simulation Panel -->
-      <div id="panel-simulation" style="display:none; flex-direction:column; gap:8px;">
-        <p style="font-size:0.75rem; color:#94a3b8; line-height:1.3;">Run hydrodynamic surrogate simulations for standardized design storms or historical disasters.</p>
+      <div id="panel-simulation" style="display:none;flex-direction:column;gap:7px;">
         <label>Scenario Preset:</label>
         <select id="sim-scenario-select">
-          <option value="50yr" selected>50-Year Extreme Cloudburst (90 mm/hr, 6h)</option>
-          <option value="august2018">August 2018 Kerala Mega-Flood (GPM IMERG, 8h)</option>
-          <option value="10yr">10-Year Monsoon Heavy Storm (45 mm/hr, 6h)</option>
-          <option value="100yr">100-Year Catastrophic Deluge (150 mm/hr, 6h)</option>
+          <option value="50yr" selected>50-Year Extreme Cloudburst (90 mm/hr)</option>
+          <option value="august2018">August 2018 Kerala Mega-Flood (GPM IMERG)</option>
+          <option value="10yr">10-Year Monsoon Storm (45 mm/hr)</option>
+          <option value="100yr">100-Year Catastrophic Deluge (150 mm/hr)</option>
         </select>
-        <button id="btn-run-simulation" class="btn-primary" style="font-weight:700;">&#128640; Run Flood Simulation</button>
+        <button id="btn-run-simulation" class="btn-primary" style="font-weight:700;">&#128640; Run Flood
+          Simulation</button>
       </div>
     </div>
 
-    <!-- Telemetry Card -->
+    <!-- Telemetry -->
     <div class="card">
       <div class="card-title">Forecast Telemetry <span id="status-tag" style="color:#10b981;">Online</span></div>
-      <div style="font-size:0.75rem; color:#38bdf8; margin-bottom:4px;">Mode: <strong id="telemetry-source">50-Year Design Cloudburst</strong></div>
+      <div style="font-size:0.72rem;color:#38bdf8;">Mode: <strong id="telemetry-source">50-Year Design
+          Cloudburst</strong></div>
       <div class="stat-grid">
-        <div class="stat-box"><div class="stat-val" id="stat-peak">0.82 m</div><div class="stat-lbl">Peak Flood Depth</div></div>
-        <div class="stat-box"><div class="stat-val" id="stat-area">142 ha</div><div class="stat-lbl">Inundated Area</div></div>
-        <div class="stat-box"><div class="stat-val" id="stat-roads">12%</div><div class="stat-lbl">Impassable Roads</div></div>
-        <div class="stat-box"><div class="stat-val" id="stat-isolated">4 / 85</div><div class="stat-lbl">Isolated Facilities</div></div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-peak">0.82 m</div>
+          <div class="stat-lbl">Peak Flood Depth</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-area">142 ha</div>
+          <div class="stat-lbl">Inundated Area</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-roads">12%</div>
+          <div class="stat-lbl">Impassable Roads</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-isolated">4 / 85</div>
+          <div class="stat-lbl">Isolated Facilities</div>
+        </div>
+      </div>
+      <div style="margin-top:6px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:#94a3b8;margin-bottom:3px;">
+          <span>Rainfall (mm/hr) vs Peak Depth (m)</span>
+          <span id="hydro-active-lbl" style="color:#38bdf8;font-weight:600;">T+0m</span>
+        </div>
+        <canvas id="hydrograph-chart" width="350" height="95"
+          style="width:100%;height:95px;background:#090f1d;border:1px solid #1e293b;border-radius:6px;"></canvas>
       </div>
     </div>
 
     <!-- Time Slider -->
     <div class="card">
-      <div class="card-title">Simulation Time Step <span id="time-display" style="color:#38bdf8;">T+0 hours</span></div>
-      <input type="range" id="time-slider" min="0" max="5" value="0" step="1">
-      <div style="display:flex; justify-content:space-between; font-size:0.65rem; color:#94a3b8;">
-        <span>T+0h (Onset)</span><span>T+2h</span><span>T+3h (Peak)</span><span>T+5h (Recession)</span>
+      <div class="card-title">Simulation Time Step <span id="time-display" style="color:#38bdf8;">T+0 min</span></div>
+      <input type="range" id="time-slider" min="0" max="11" value="0" step="1">
+      <div id="time-ticks" style="display:flex;justify-content:space-between;font-size:0.63rem;color:#94a3b8;">
+        <span>T+0m</span><span>T+15m</span><span>T+25m (Peak)</span><span>T+55m</span>
       </div>
       <button id="btn-play-sim" class="btn-secondary">&#9654; Play Simulation</button>
     </div>
 
-    <!-- 3D GIS Controls Card -->
-    <div class="card" id="card-3d-controls" style="display:none;">
-      <div class="card-title">&#127757; GIS 3D Visualization Settings</div>
-
-      <label>Base Layer:</label>
-      <div style="display:flex; gap:4px; margin-bottom:4px;">
-        <button id="btn-layer-sat" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">&#127961; Satellite</button>
-        <button id="btn-layer-street" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#128506; Street</button>
-        <button id="btn-layer-topo" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#127956; Topo Color</button>
-      </div>
-
+    <!-- CesiumJS Controls (shown only in cesium view) -->
+    <div class="card" id="card-cesium-controls" style="display:none;">
+      <div class="card-title" style="color:#7dd3fc;">&#127968; CesiumJS 3D Settings</div>
       <label>Flood Water Style:</label>
-      <div style="display:flex; gap:4px; margin-bottom:4px;">
-        <button id="btn-water-real" class="btn-primary" style="flex:1; padding:5px; font-size:0.7rem;">&#127754; Realistic</button>
-        <button id="btn-water-hazard" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#9888; Hazard Alert</button>
+      <div style="display:flex;gap:4px;">
+        <button id="btn-cwater-real" class="btn-cesium active" style="flex:1;padding:5px;font-size:0.7rem;"
+          onclick="setCesiumWaterMode('realistic')">&#127754; Realistic</button>
+        <button id="btn-cwater-haz" class="btn-cesium" style="flex:1;padding:5px;font-size:0.7rem;"
+          onclick="setCesiumWaterMode('hazard')">&#9888; Hazard</button>
       </div>
-
-      <label>Camera Presets:</label>
-      <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:4px;">
-        <button id="btn-cam-flyover" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#9992; Flyover</button>
-        <button id="btn-cam-topdown" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#128752; Overhead</button>
-        <button id="btn-cam-horizon" class="btn-secondary" style="flex:1; padding:5px; font-size:0.7rem;">&#127749; Horizon</button>
+      <label>Min Depth Filter: <span id="cesium-height-val" style="color:#7dd3fc;">4 cm</span></label>
+      <input type="range" id="cesium-height-slider" min="0.02" max="0.30" value="0.04" step="0.01">
+      <label>Water Opacity: <span id="cesium-opac-val" style="color:#7dd3fc;">75%</span></label>
+      <input type="range" id="cesium-opac-slider" min="0.2" max="1.0" value="0.75" step="0.05">
+      <label style="margin-top:2px;">Camera Presets:</label>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="cesiumCamera('flyover')">&#9992; Flyover</button>
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="cesiumCamera('overhead')">&#128752; Top Down</button>
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="cesiumCamera('street')">&#127749; Street</button>
       </div>
+      <label style="margin-top:2px;">Time of Day:</label>
+      <div style="display:flex;gap:4px;">
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;" onclick="setCesiumTime('day')">&#9728;
+          Day</button>
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="setCesiumTime('golden')">&#127783; Golden Hour</button>
+        <button class="btn-cesium" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="setCesiumTime('night')">&#127762; Night</button>
+      </div>
+      <label style="margin-top:2px;">Visible 3D Layers:</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+        <button id="btn-clyr-buildings" class="btn-cesium active" style="padding:4px;font-size:0.68rem;"
+          onclick="toggleCesiumLayer('buildings')">&#127968; Buildings</button>
+        <button id="btn-clyr-flood" class="btn-cesium active" style="padding:4px;font-size:0.68rem;"
+          onclick="toggleCesiumLayer('flood')">&#127754; Flood</button>
+        <button id="btn-clyr-roads" class="btn-cesium active" style="padding:4px;font-size:0.68rem;"
+          onclick="toggleCesiumLayer('roads')">&#128739; Roads</button>
+        <button id="btn-clyr-facilities" class="btn-cesium active" style="padding:4px;font-size:0.68rem;"
+          onclick="toggleCesiumLayer('facilities')">&#128205; Facilities</button>
+      </div>
+      <div id="cesium-status"
+        style="font-size:0.7rem;color:#7dd3fc;padding:5px;background:#0c1a2e;border-radius:5px;border:1px solid #0ea5e9;">
+        &#9679; Loading Cesium ion assets...
+      </div>
+    </div>
 
+    <!-- MapLibre 3D Controls -->
+    <div class="card" id="card-3d-controls" style="display:none;">
+      <div class="card-title">&#127757; GIS 3D Terrain Settings</div>
+      <label>Base Layer:</label>
+      <div style="display:flex;gap:4px;">
+        <button id="btn-layer-sat" class="btn-primary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="switchBaseLayer('sat')">&#127961; Satellite</button>
+        <button id="btn-layer-street" class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="switchBaseLayer('street')">&#128506; Street</button>
+        <button id="btn-layer-topo" class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="switchBaseLayer('topo')">&#127956; Topo</button>
+      </div>
+      <label>Water Style:</label>
+      <div style="display:flex;gap:4px;">
+        <button id="btn-water-real" class="btn-primary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="setWaterMode('realistic')">&#127754; Realistic</button>
+        <button id="btn-water-hazard" class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="setWaterMode('hazard')">&#9888; Hazard</button>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="gisCamera('flyover')">&#9992; Flyover</button>
+        <button class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="gisCamera('overhead')">&#128752; Top</button>
+        <button class="btn-secondary" style="flex:1;padding:5px;font-size:0.68rem;"
+          onclick="gisCamera('horizon')">&#127749; Horizon</button>
+      </div>
       <label>Terrain Exaggeration: <span id="exag-val" style="color:#38bdf8;">1.5x</span></label>
       <input type="range" id="exag-slider" min="0.5" max="4.0" value="1.5" step="0.1">
-
-      <label style="margin-top:4px;">Flood Water Opacity: <span id="water-opac-val" style="color:#38bdf8;">85%</span></label>
+      <label>Water Opacity: <span id="water-opac-val" style="color:#38bdf8;">85%</span></label>
       <input type="range" id="water-opac-slider" min="0.2" max="1.0" value="0.85" step="0.05">
-
-      <label style="margin-top:4px;">Water Height Scale: <span id="water-height-val" style="color:#38bdf8;">120x</span></label>
+      <label>Water Height Scale: <span id="water-height-val" style="color:#38bdf8;">120x</span></label>
       <input type="range" id="water-height-slider" min="20" max="400" value="120" step="10">
-
-      <button id="btn-reset-cam" class="btn-secondary" style="margin-top:4px;">Reset Camera</button>
     </div>
 
     <!-- Vehicle Selector -->
@@ -169,27 +609,36 @@
       </select>
     </div>
 
-    <!-- Routing Tool -->
+    <!-- Critical Facilities Quick-Jump -->
+    <div class="card" id="card-facilities-list">
+      <div class="card-title">Critical Facilities <span id="fac-list-badge" style="color:#06b6d4;">Loading...</span>
+      </div>
+      <div id="facilities-quick-list"
+        style="max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:0.72rem;">
+        <div style="color:#64748b;">Loading facility access status...</div>
+      </div>
+    </div>
+
+    <!-- Routing Tool (2D only) -->
     <div class="card" id="card-routing-tool">
       <div class="card-title">Flood-Aware Emergency Route</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Click button below then click two points on the map to compute safe Dijkstra routing avoiding submerged roads.</p>
+      <p style="font-size:0.72rem;color:#94a3b8;">Click two points on the 2D map for safe Dijkstra routing.</p>
       <button id="btn-route-tool" class="btn-primary">Enable Click-to-Route</button>
-      <div id="route-info" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #38bdf8;">
+      <div id="route-info"
+        style="display:none;font-size:0.78rem;background:#1e293b;padding:8px;border-radius:6px;border-left:3px solid #38bdf8;">
         <div><strong>Travel Time:</strong> <span id="route-time">--</span></div>
-        <div><strong>Corridor Distance:</strong> <span id="route-dist">--</span></div>
-        <div style="color:#10b981; font-weight:600; margin-top:2px;">Safe Dijkstra Path Active</div>
+        <div><strong>Distance:</strong> <span id="route-dist">--</span></div>
       </div>
     </div>
 
     <!-- Planning Sandbox -->
     <div class="card">
       <div class="card-title">Planning Sandbox (What-If)</div>
-      <p style="font-size:0.75rem; color:#94a3b8;">Apply synthetic hydraulic interventions to ground DEM and evaluate delta reduction impact.</p>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <button id="btn-plan-drain" class="btn-secondary">Excavate Retention Pond (-2.0m)</button>
-        <button id="btn-plan-barrier" class="btn-secondary">Construct Perimeter Flood Wall (+1.5m)</button>
-      </div>
-      <div id="plan-diff-card" style="display:none; font-size:0.8rem; background:#1e293b; padding:8px; border-radius:6px; border-left:3px solid #10b981;">
+      <p style="font-size:0.72rem;color:#94a3b8;">Synthetic hydraulic interventions on DEM.</p>
+      <button id="btn-plan-drain" class="btn-secondary">Excavate Retention Pond (-2.0m)</button>
+      <button id="btn-plan-barrier" class="btn-secondary">Construct Perimeter Flood Wall (+1.5m)</button>
+      <div id="plan-diff-card"
+        style="display:none;font-size:0.78rem;background:#1e293b;padding:8px;border-radius:6px;border-left:3px solid #10b981;">
         <div><strong>Area Spared:</strong> <span id="diff-area">--</span> ha</div>
         <div><strong>Flood Reduction:</strong> <span id="diff-pct">--</span>%</div>
         <div><strong>Max Depth Saved:</strong> <span id="diff-depth">--</span> m</div>
@@ -199,803 +648,1273 @@
     <!-- Legend -->
     <div class="card">
       <div class="card-title">Map &amp; 3D Legend</div>
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <div class="legend-row"><div class="legend-dot" style="background:linear-gradient(to right,#06b6d4,#1d4ed8);"></div>Flood Water (depth-graded)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#10b981;"></div>Passable &amp; Low Risk Road</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded (Water Depth 10-30cm)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked for Vehicle)</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#06b6d4; border-radius:50%;"></div>Accessible Critical Facility</div>
-        <div class="legend-row"><div class="legend-dot" style="background:#ef4444; border-radius:50%;"></div>Isolated Facility (Cut Off by Floods)</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div class="legend-row">
+          <div class="legend-dot" style="background:linear-gradient(to right,#06b6d4,#1d4ed8);"></div>Flood Water
+          (depth-graded)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#10b981;"></div>Passable &amp; Low Risk Road
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#f59e0b;"></div>Speed Degraded (10-30 cm depth)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#ef4444;"></div>Impassable Road (Blocked)
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#06b6d4;border-radius:50%;"></div>Accessible Critical Facility
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#ef4444;border-radius:50%;"></div>Isolated Facility
+        </div>
+        <div class="legend-row">
+          <div class="legend-dot" style="background:#94a3b8;"></div>OSM 3D Buildings (CesiumJS)
+        </div>
       </div>
     </div>
   </div><!-- /sidebar -->
 
   <div id="view-container">
-    <!-- 2D Leaflet Map -->
+    <!-- 2D Leaflet -->
     <div id="map"></div>
 
-    <!-- 3D GIS MapLibre Container -->
+    <!-- MapLibre GIS 3D terrain -->
     <div id="gis3d-container"></div>
 
-    <!-- 3D HUD -->
+    <!-- CesiumJS 3D Buildings Globe -->
+    <div id="cesium-container"></div>
+
+    <!-- MapLibre HUD -->
     <div id="hud-3d">
-      <div class="hud-title">&#127757; GIS 3D Terrain Inspector</div>
+      <div class="hud-title">&#127757; GIS Terrain Inspector</div>
       <div><strong>Elevation:</strong> <span id="hud-elev">--</span> m ASL</div>
       <div><strong>Water Depth:</strong> <span id="hud-depth">--</span> m</div>
       <div><strong>Water Surface:</strong> <span id="hud-wse">--</span></div>
       <div><strong>Status:</strong> <span id="hud-status" style="color:#10b981;">Dry Ground</span></div>
-      <div style="margin-top:4px; padding:6px; background:#1e293b; border-radius:5px; font-size:0.7rem; color:#94a3b8;">
-        <div>&#128073; Hover over terrain to inspect</div>
-        <div>&#128073; Mouse-drag: Rotate &amp; Pan</div>
-        <div>&#128073; Scroll: Zoom In/Out</div>
+      <div style="font-size:0.68rem;color:#94a3b8;margin-top:3px;">Hover terrain to inspect</div>
+    </div>
+
+    <!-- CesiumJS HUD -->
+    <div id="hud-cesium">
+      <div class="hud-title">&#127968; CesiumJS 3D Inspector</div>
+      <div><strong>Buildings:</strong> <span id="ces-buildings" style="color:#7dd3fc;">OSM 3D Tiles</span></div>
+      <div><strong>Terrain:</strong> <span id="ces-terrain" style="color:#7dd3fc;">Cesium World Terrain</span></div>
+      <div><strong>Flood Layer:</strong> <span id="ces-flood-status" style="color:#10b981;">Active</span></div>
+      <div><strong>Time Step:</strong> <span id="ces-timestep" style="color:#f59e0b;">T+0m</span></div>
+      <div style="border-top:1px solid #1e3a5f;padding-top:4px;margin-top:2px;">
+        <div><strong>Hover Elev:</strong> <span id="ces-hover-elev">--</span> m ASL</div>
+        <div><strong>Hover Depth:</strong> <span id="ces-hover-depth" style="color:#38bdf8;">--</span> m</div>
+        <div><strong>Hover Target:</strong> <span id="ces-hover-target" style="color:#cbd5e1;">Terrain</span></div>
+      </div>
+      <div
+        style="margin-top:5px;padding:6px;background:#0c1a2e;border-radius:5px;font-size:0.68rem;color:#94a3b8;border:1px solid #0ea5e9;">
+        Left drag: Rotate &nbsp;|&nbsp; Right drag: Pan<br>
+        Scroll: Zoom &nbsp;|&nbsp; Middle: Tilt
       </div>
     </div>
 
-    <!-- Depth Legend -->
+    <!-- Depth legends -->
     <div id="depth-legend">
-      <div style="font-weight:600; color:#38bdf8; font-size:0.75rem;">&#127754; Flood Depth</div>
-      <div class="bar"></div>
-      <div class="labels"><span>0 cm</span><span>15 cm</span><span>30 cm</span><span>60 cm</span><span>90+ cm</span></div>
+      <div style="font-weight:600;color:#38bdf8;font-size:0.72rem;">&#127754; Flood Depth</div>
+      <div class="depth-bar"></div>
+      <div class="depth-labels"><span>0 cm</span><span>15</span><span>30</span><span>60</span><span>90+ cm</span></div>
+    </div>
+    <div id="depth-legend-cesium">
+      <div style="font-weight:600;color:#7dd3fc;font-size:0.72rem;">&#127754; Flood Depth (CesiumJS)</div>
+      <div class="depth-bar"></div>
+      <div class="depth-labels"><span>0 cm</span><span>15</span><span>30</span><span>60</span><span>90+ cm</span></div>
     </div>
 
-    <!-- Loading Overlay -->
+    <!-- Loading overlays -->
     <div id="gis3d-loading">
       <div class="spinner"></div>
-      <div>Loading GIS Terrain &amp; Flood Layers...</div>
+      <div>Loading GIS Terrain...</div>
+    </div>
+    <div id="cesium-loading">
+      <div class="spinner spinner-cesium" style="border-top-color:#0ea5e9;"></div>
+      <div style="color:#7dd3fc;">Loading CesiumJS 3D Globe...</div>
     </div>
   </div>
 
-  <!-- Leaflet JS -->
+  <!-- Scripts -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- MapLibre GL JS v4 -->
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.5.2/dist/maplibre-gl.js"></script>
-
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.122/Build/Cesium/Cesium.js"></script>
   <script>
     // ==========================================
-    // 2D LEAFLET MAP SETUP
+    // CONSTANTS
     // ==========================================
-    const map = L.map('map', { zoomControl: false }).setView([8.505, 76.950], 14);
-    L.control.zoom({ position: 'topright' }).addTo(map);
+    let STUDY_BBOX = [76.92951, 8.48478, 76.97058, 8.52526];
+    let STUDY_CENTER = [76.9500, 8.5050];
+    const STUDY_CENTER_CESIUM = (typeof Cesium !== 'undefined') ? Cesium.Cartesian3.fromDegrees(76.9500, 8.5050, 1200) : null;
 
-    const darkLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 19
-    }).addTo(map);
-
-    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
-    });
-
-    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS', maxZoom: 19
-    });
-
-    L.control.layers({
-      "Dark Canvas (Esri)": darkLayer,
-      "Street Map (OSM)": osmLayer,
-      "Satellite Imagery (Esri)": satLayer
-    }, null, { position: 'topright' }).addTo(map);
-
-    let roadLayer = L.geoJSON(null).addTo(map);
-    let facilityLayer = L.geoJSON(null).addTo(map);
-    let routeLayer = L.geoJSON(null).addTo(map);
-    let isochroneLayer = L.geoJSON(null).addTo(map);
-
+    let currentView = '2d';
+    let terrain3DData = null;
+    let currentRoadRiskGeoJSON = null;
+    let isPlayingSimulation = false;
+    let simInterval = null;
     let routeClickMode = false;
     let routePoints = [];
 
+    // ==========================================
+    // VIEW SWITCHING
+    // ==========================================
+    function switchView(mode) {
+      currentView = mode;
+      ['2d', '3d', 'cesium'].forEach(v => {
+        document.getElementById('tab-' + v).classList.toggle('active', v === mode);
+        if (v === 'cesium') document.getElementById('tab-' + v).classList.toggle('cesium-tab', true);
+      });
+      document.getElementById('map').style.display = mode === '2d' ? 'block' : 'none';
+      document.getElementById('gis3d-container').style.display = mode === '3d' ? 'block' : 'none';
+      document.getElementById('cesium-container').style.display = mode === 'cesium' ? 'block' : 'none';
+
+      document.getElementById('hud-3d').style.display = mode === '3d' ? 'flex' : 'none';
+      document.getElementById('hud-cesium').style.display = mode === 'cesium' ? 'flex' : 'none';
+      document.getElementById('depth-legend').style.display = (mode === '3d' && is3DInitialized) ? 'flex' : 'none';
+      document.getElementById('depth-legend-cesium').style.display = (mode === 'cesium' && isCesiumInitialized) ? 'flex' : 'none';
+
+      document.getElementById('card-3d-controls').style.display = mode === '3d' ? 'flex' : 'none';
+      document.getElementById('card-cesium-controls').style.display = mode === 'cesium' ? 'flex' : 'none';
+      document.getElementById('card-routing-tool').style.display = mode === '2d' ? 'flex' : 'none';
+
+      if (mode === '2d') { if (map) map.invalidateSize(); }
+      if (mode === '3d') { init3DGISMap(); if (gisMap) gisMap.resize(); }
+      if (mode === 'cesium') { initCesiumViewer(); }
+    }
+
+    // ==========================================
+    // 2D LEAFLET MAP
+    // ==========================================
+    const map = (typeof L !== 'undefined') ? L.map('map', { zoomControl: false }).setView([8.505, 76.950], 14) : null;
+    if (map) {
+      L.control.zoom({ position: 'topright' }).addTo(map);
+    }
+
+    const darkLayer = (typeof L !== 'undefined') ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri', maxZoom: 19
+    }) : null;
+    if (map && darkLayer) darkLayer.addTo(map);
+    const osmLayer = (typeof L !== 'undefined') ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }) : null;
+    const satLayer = (typeof L !== 'undefined') ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }) : null;
+    if (map && darkLayer) {
+      L.control.layers({ "Dark Canvas (Esri)": darkLayer, "Street Map (OSM)": osmLayer, "Satellite (Esri)": satLayer }, null, { position: 'topright' }).addTo(map);
+    }
+
+    let roadLayer = map ? L.geoJSON(null).addTo(map) : null;
+    let facilityLayer = map ? L.geoJSON(null).addTo(map) : null;
+    let routeLayer = map ? L.geoJSON(null).addTo(map) : null;
+    let isochroneLayer = map ? L.geoJSON(null).addTo(map) : null;
+    let floodOverlay2D = null;
+    let currentRainfallSeries = [0, 5, 15, 30, 55, 90, 75, 50, 30, 18, 10, 4];
+    let stepMinutes = 5;
+
+    function formatStepShort(stepIdx) {
+      return 'T+' + (stepIdx * stepMinutes) + 'm';
+    }
+    function formatStepLong(stepIdx) {
+      return 'T+' + (stepIdx * stepMinutes) + ' min';
+    }
+    function updateTimeSliderMeta(nSteps, stepMins) {
+      if (stepMins) stepMinutes = stepMins;
+      const slider = document.getElementById('time-slider');
+      const total = Math.max(1, nSteps || 12);
+      slider.max = total - 1;
+      if (parseInt(slider.value) > total - 1) slider.value = 0;
+      document.getElementById('time-display').innerText = formatStepLong(parseInt(slider.value));
+      const ticksEl = document.getElementById('time-ticks');
+      if (ticksEl) {
+        const last = (total - 1) * stepMinutes;
+        const t1 = Math.round((total - 1) * 0.33) * stepMinutes;
+        const t2 = Math.round((total - 1) * 0.66) * stepMinutes;
+        ticksEl.innerHTML = '<span>T+0m</span><span>T+' + t1 + 'm</span><span>T+' + t2 + 'm</span><span>T+' + last + 'm</span>';
+      }
+    }
+    let currentFacilitiesFeatures = [];
+
+    function renderFloodCanvasDataUrl(step, mode, minDepth) {
+      if (!terrain3DData) return null;
+      const W = terrain3DData.width, H = terrain3DData.height;
+      const depths = terrain3DData.depth_series[step] || terrain3DData.depth_series[0];
+      const CW = 600, CH = 600;
+      const canvas = document.createElement('canvas');
+      canvas.width = CW; canvas.height = CH;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(CW, CH);
+      const px = img.data;
+      let wetCells = 0;
+      for (let r = 0; r < H; r++) {
+        const row = depths[r]; if (!row) continue;
+        for (let c = 0; c < W; c++) if ((row[c] || 0) >= minDepth) wetCells++;
+      }
+      for (let y = 0; y < CH; y++) {
+        const fy = (y / (CH - 1)) * (H - 1);
+        const r0 = Math.floor(fy), r1 = Math.min(H - 1, r0 + 1), ty = fy - r0;
+        const row0 = depths[r0] || [], row1 = depths[r1] || [];
+        for (let x = 0; x < CW; x++) {
+          const fx = (x / (CW - 1)) * (W - 1);
+          const c0 = Math.floor(fx), c1 = Math.min(W - 1, c0 + 1), tx = fx - c0;
+          const d = ((row0[c0] || 0) * (1 - tx) + (row0[c1] || 0) * tx) * (1 - ty) + ((row1[c0] || 0) * (1 - tx) + (row1[c1] || 0) * tx) * ty;
+          const idx = (y * CW + x) * 4;
+          if (d < minDepth) { px[idx + 3] = 0; continue; }
+          const edgeAlpha = Math.min(1.0, (d - minDepth) / 0.05 + 0.35);
+          let R, G, B;
+          if (mode === 'hazard') {
+            if (d >= 0.60) { R = 124; G = 58; B = 237; }
+            else if (d >= 0.30) { R = 239; G = 68; B = 68; }
+            else if (d >= 0.15) { R = 245; G = 158; B = 11; }
+            else { R = 16; G = 185; B = 129; }
+          } else {
+            const ratio = Math.min(1.0, d / 0.85);
+            R = Math.round(14 - ratio * 10);
+            G = Math.round(185 - ratio * 125);
+            B = Math.round(233 - ratio * 65);
+          }
+          px[idx] = R; px[idx + 1] = G; px[idx + 2] = B; px[idx + 3] = Math.round(edgeAlpha * 245);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return { dataUrl: canvas.toDataURL('image/png'), wetCells, CW, CH };
+    }
+
+    function update2DFloodOverlay() {
+      if (!map || !terrain3DData) return;
+      const step = parseInt(document.getElementById('time-slider').value);
+      const res = renderFloodCanvasDataUrl(step, 'realistic', 0.04);
+      if (!res) return;
+      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+      const bounds = [[minLat, minLon], [maxLat, maxLon]];
+      if (floodOverlay2D) {
+        floodOverlay2D.setUrl(res.dataUrl);
+        floodOverlay2D.setBounds(bounds);
+      } else {
+        floodOverlay2D = L.imageOverlay(res.dataUrl, bounds, { opacity: 0.65, interactive: false }).addTo(map);
+        floodOverlay2D.bringToBack();
+      }
+    }
+
+    function drawHydrographChart() {
+      const canvas = document.getElementById('hydrograph-chart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const curStep = parseInt(document.getElementById('time-slider').value);
+      document.getElementById('hydro-active-lbl').innerText = formatStepShort(curStep);
+      const rain = currentRainfallSeries.length ? currentRainfallSeries : [0, 5, 15, 30, 55, 90, 75, 50, 30, 18, 10, 4];
+      const n = rain.length;
+      const depths = [];
+      for (let t = 0; t < n; t++) {
+        if (terrain3DData && terrain3DData.depth_series && terrain3DData.depth_series[t]) {
+          let mx = 0;
+          const g = terrain3DData.depth_series[t];
+          for (let r = 0; r < g.length; r += 3) for (let c = 0; c < g[r].length; c += 3) if (g[r][c] > mx) mx = g[r][c];
+          depths.push(mx);
+        } else { depths.push(0); }
+      }
+      const maxRain = Math.max(20, ...rain);
+      const maxDepth = Math.max(0.5, ...depths);
+      const padL = 24, padR = 24, padT = 10, padB = 18;
+      const cw = W - padL - padR, ch = H - padT - padB;
+      // Grid lines
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (i / 2) * ch;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      }
+      // Active column highlight
+      const stepW = cw / n;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.fillRect(padL + curStep * stepW, padT, stepW, ch);
+      // Rainfall bars
+      for (let i = 0; i < n; i++) {
+        const bh = (rain[i] / maxRain) * ch;
+        const bx = padL + i * stepW + stepW * 0.22;
+        const bw = stepW * 0.56;
+        ctx.fillStyle = i === curStep ? 'rgba(56, 189, 248, 0.85)' : 'rgba(14, 165, 233, 0.42)';
+        ctx.fillRect(bx, padT + ch - bh, bw, bh);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9px Inter, sans-serif'; ctx.textAlign = 'center';
+        if (n <= 12 || i % 2 === 0) {
+          ctx.fillText((i * stepMinutes) + 'm', padL + i * stepW + stepW * 0.5, H - 5);
+        }
+      }
+      // Peak depth curve
+      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const px = padL + (i + 0.5) * stepW;
+        const py = padT + ch - (depths[i] / maxDepth) * ch;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      for (let i = 0; i < n; i++) {
+        const px = padL + (i + 0.5) * stepW;
+        const py = padT + ch - (depths[i] / maxDepth) * ch;
+        ctx.fillStyle = i === curStep ? '#fbbf24' : '#f97316';
+        ctx.beginPath(); ctx.arc(px, py, i === curStep ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function flyToFacility(lon, lat, name) {
+      if (currentView === '2d' && map) {
+        map.flyTo([lat, lon], 16, { duration: 1.0 });
+      } else if (currentView === '3d' && gisMap) {
+        gisMap.flyTo({ center: [lon, lat], zoom: 16.5, pitch: 55, duration: 1200 });
+      } else if (currentView === 'cesium' && cesiumViewer) {
+        cesiumViewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(lon, lat - 0.003, 350),
+          orientation: { heading: 0, pitch: Cesium.Math.toRadians(-35), roll: 0 },
+          duration: 1.5
+        });
+      }
+    }
+
     function styleRoad(feature) {
       const vClass = document.getElementById('vehicle-select').value;
-      const passable = feature.properties[`passable_${vClass}`];
+      const passable = feature.properties['passable_' + vClass];
       const danger = feature.properties.danger_score || 0;
       let color = '#10b981', weight = 2.0;
       if (!passable) { color = '#ef4444'; weight = 3.5; }
       else if (danger > 0.3) { color = '#f59e0b'; weight = 2.8; }
-      return { color, weight, opacity: 0.85 };
+      return { color, weight, opacity: 0.9 };
     }
-
-    let currentRoadRiskGeoJSON = null;
 
     async function loadRoadRisk() {
       const step = document.getElementById('time-slider').value;
       const vClass = document.getElementById('vehicle-select').value;
       try {
-        const res = await fetch(`/api/risk/${step}?vehicle_class=${vClass}`);
+        const res = await fetch('/api/risk/' + step + '?vehicle_class=' + vClass);
         if (!res.ok) return;
         const data = await res.json();
         currentRoadRiskGeoJSON = data;
-        roadLayer.clearLayers();
-        roadLayer.addData(data);
-        roadLayer.setStyle(styleRoad);
-        roadLayer.eachLayer(layer => {
-          const p = layer.feature.properties;
-          layer.bindPopup(`<strong>${p.name || p.highway || 'Road Segment'}</strong><br/>Max Depth: ${(p.max_depth||0).toFixed(2)} m<br/>Danger Score: ${(p.danger_score||0).toFixed(2)}<br/>Passable (${vClass}): <strong>${p[`passable_${vClass}`] ? 'YES' : 'NO (Blocked)'}</strong>`);
-        });
+        if (roadLayer) {
+          roadLayer.clearLayers(); roadLayer.addData(data); roadLayer.setStyle(styleRoad);
+          roadLayer.eachLayer(l => {
+            const p = l.feature.properties;
+            l.bindPopup('<strong>' + (p.name || p.highway || 'Road') + '</strong><br/>Depth: ' + (p.max_depth || 0).toFixed(2) + ' m<br/>Passable: <strong>' + (p['passable_' + vClass] ? 'YES' : 'NO') + '</strong>');
+          });
+        }
         const total = data.features.length;
-        const impassable = data.features.filter(f => !f.properties[`passable_${vClass}`]).length;
-        document.getElementById('stat-roads').innerText = `${Math.round((impassable / Math.max(1, total)) * 100)}%`;
+        const imp = data.features.filter(f => !f.properties['passable_' + vClass]).length;
+        document.getElementById('stat-roads').innerText = Math.round((imp / Math.max(1, total)) * 100) + '%';
         if (is3DInitialized) update3DGISLayers();
-      } catch (e) { console.error("Road risk fetch failed:", e); }
+        if (isCesiumInitialized) { updateCesiumFlood(); updateCesiumRoads(); }
+      } catch (e) { console.error(e); }
     }
 
     async function loadFacilities() {
       const step = document.getElementById('time-slider').value;
       const vClass = document.getElementById('vehicle-select').value;
       try {
-        const res = await fetch(`/api/isolation/${step}?vehicle_class=${vClass}`);
+        const res = await fetch('/api/isolation/' + step + '?vehicle_class=' + vClass);
         if (!res.ok) return;
         const data = await res.json();
-        facilityLayer.clearLayers();
-        let isolatedCount = 0;
-        data.features.forEach(f => {
-          const p = f.properties;
-          const coords = f.geometry.coordinates;
-          const isIso = p.is_isolated;
-          if (isIso) isolatedCount++;
-          const marker = L.circleMarker([coords[1], coords[0]], {
-            radius: isIso ? 8 : 6, fillColor: isIso ? '#ef4444' : '#06b6d4',
-            color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 0.9
+        if (facilityLayer) {
+          facilityLayer.clearLayers();
+          data.features.forEach(f => {
+            const p = f.properties, c = f.geometry.coordinates, isIso = p.is_isolated;
+            const m = L.circleMarker([c[1], c[0]], { radius: isIso ? 8 : 6, fillColor: isIso ? '#ef4444' : '#06b6d4', color: '#fff', weight: 1.5, fillOpacity: 0.9 });
+            m.bindPopup('<strong>' + (p.name || 'Facility') + '</strong><br/>' + (p.amenity || '') + '<br/><span style="color:' + (isIso ? '#ef4444' : '#10b981') + '">' + (isIso ? 'ISOLATED' : 'Accessible') + '</span>');
+            facilityLayer.addLayer(m);
           });
-          marker.bindPopup(`<strong>${p.name || 'Emergency Facility'}</strong><br/>Amenity: ${p.amenity || 'Facility'}<br/>Access: <strong style="color:${isIso?'#ef4444':'#10b981'}">${isIso ? 'CUT OFF / ISOLATED' : 'Accessible'}</strong><br/>Time: ${isIso ? 'Infinity (Blocked)' : Math.round(p.access_time_sec/60) + ' min'}`);
-          facilityLayer.addLayer(marker);
-        });
-        document.getElementById('stat-isolated').innerText = `${isolatedCount} / ${data.features.length}`;
-        if (is3DInitialized) update3DFacilityMarkers(data.features);
-      } catch (e) { console.error("Facility fetch failed:", e); }
+        }
+        let iso = 0;
+        data.features.forEach(f => { if (f.properties.is_isolated) iso++; });
+        currentFacilitiesFeatures = data.features;
+        document.getElementById('stat-isolated').innerText = iso + ' / ' + data.features.length;
+        document.getElementById('fac-list-badge').innerText = iso > 0 ? (iso + ' Isolated') : 'All Accessible';
+        document.getElementById('fac-list-badge').style.color = iso > 0 ? '#ef4444' : '#10b981';
+        const listEl = document.getElementById('facilities-quick-list');
+        if (listEl) {
+          const sorted = [...data.features].sort((a, b) => (b.properties.is_isolated ? 1 : 0) - (a.properties.is_isolated ? 1 : 0));
+          listEl.innerHTML = sorted.slice(0, 20).map(f => {
+            const p = f.properties, c = f.geometry.coordinates, isIso = p.is_isolated;
+            const nm = (p.name || p.amenity || 'Facility').replace(/'/g, '');
+            return '<div onclick="flyToFacility(' + c[0] + ',' + c[1] + ',\'' + nm + '\')" style="display:flex;justify-content:space-between;align-items:center;padding:4px 7px;background:#1e293b;border-radius:5px;cursor:pointer;border-left:3px solid ' + (isIso ? '#ef4444' : '#06b6d4') + ';">' +
+              '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;">' + nm + '</span>' +
+              '<span style="font-size:0.65rem;font-weight:600;color:' + (isIso ? '#ef4444' : '#10b981') + ';">' + (isIso ? 'CUT OFF' : (Math.round((p.access_time_sec || 0) / 60) + 'm')) + '</span></div>';
+          }).join('');
+        }
+        if (isCesiumInitialized) updateCesiumFacilities(data.features);
+      } catch (e) { console.error(e); }
     }
 
     async function loadIsochrones() {
       try {
-        const res = await fetch(`/api/isochrone?cutoffs=300,600,900`);
+        const res = await fetch('/api/isochrone?cutoffs=300,600,900');
         if (!res.ok) return;
         const data = await res.json();
-        isochroneLayer.clearLayers();
-        isochroneLayer.addData(data);
-        isochroneLayer.setStyle(f => ({
-          color: f.properties.cutoff_sec === 300 ? '#10b981' : (f.properties.cutoff_sec === 600 ? '#38bdf8' : '#818cf8'),
-          weight: 2, dashArray: '4, 4', fillOpacity: 0.08
-        }));
-      } catch (e) { console.error("Isochrone fetch failed:", e); }
+        if (isochroneLayer) {
+          isochroneLayer.clearLayers(); isochroneLayer.addData(data);
+          isochroneLayer.setStyle(f => ({ color: f.properties.cutoff_sec === 300 ? '#10b981' : (f.properties.cutoff_sec === 600 ? '#38bdf8' : '#818cf8'), weight: 2, dashArray: '4,4', fillOpacity: 0.07 }));
+        }
+      } catch (e) { }
     }
 
     // ==========================================
-    // 3D GIS ENGINE — MapLibre GL JS v4
-    // Study area WGS84: [76.92951, 8.48478, 76.97058, 8.52526]
-    // Centre: [76.9500, 8.5050]
+    // MAPLIBRE GIS 3D ENGINE
     // ==========================================
     let gisMap = null;
     let is3DInitialized = false;
-    let terrain3DData = null;
-    let gis3dMarkers = [];
-    let isPlayingSimulation = false;
-    let simInterval = null;
     let waterVisualMode = 'realistic';
     let activeBaseLayer = 'sat';
+    let gis3dMarkers = [];
 
-    // Study area constants
-    const STUDY_BBOX = [76.92951, 8.48478, 76.97058, 8.52526];
-    const STUDY_CENTER = [76.9500, 8.5050];
-
-    async function init3DDigitalTwin(forceRefresh = false) {
-      if (is3DInitialized && !forceRefresh) return;
-
+    async function init3DGISMap() {
+      if (is3DInitialized) return;
       const container = document.getElementById('gis3d-container');
       const loading = document.getElementById('gis3d-loading');
       loading.style.display = 'flex';
 
-      // Fetch terrain+flood data
-      try {
-        const resp = await fetch('/api/terrain/3d');
-        if (!resp.ok) throw new Error('terrain/3d unavailable');
-        terrain3DData = await resp.json();
-      } catch (err) {
-        loading.style.display = 'none';
-        alert('3D terrain data not available: ' + err);
-        return;
+      if (!terrain3DData) {
+        try {
+          const r = await fetch('/api/terrain/3d');
+          if (!r.ok) throw new Error('terrain/3d failed');
+          terrain3DData = await r.json();
+        } catch (e) { loading.style.display = 'none'; alert('3D terrain data error: ' + e); return; }
       }
 
-      if (is3DInitialized && forceRefresh) {
-        // Just refresh the flood water layer
-        loading.style.display = 'none';
-        update3DGISLayers();
-        return;
-      }
-
-      // Build the MapLibre GL style
       const exag = parseFloat(document.getElementById('exag-slider').value);
-
       gisMap = new maplibregl.Map({
-        container: container,
-        style: buildMapStyle('sat'),
-        center: STUDY_CENTER,
-        zoom: 13.5,
-        pitch: 60,
-        bearing: -20,
-        antialias: true,
-        maxZoom: 18
+        container, style: buildMapStyle('sat'),
+        center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20, antialias: true, maxZoom: 18
       });
-
       gisMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 
       gisMap.on('load', () => {
+        // Terrain DEM
         try {
-          // Add Mapzen terrarium terrain DEM (free, no key needed)
-          gisMap.addSource('dem-terrain', {
-            type: 'raster-dem',
-            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            maxzoom: 14,
-            encoding: 'terrarium'
-          });
+          gisMap.addSource('dem-terrain', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 14, encoding: 'terrarium' });
+          gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
+        } catch (e) { console.warn('Terrain DEM:', e); }
+        // Sky
+        try { gisMap.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0.0, 90.0], 'sky-atmosphere-sun-intensity': 15, 'sky-atmosphere-color': '#a8c8ff' } }); } catch (e) { }
 
-          // Set 3D terrain exaggeration
-          try {
-            gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
-          } catch(terrainErr) {
-            console.warn('Terrain elevation disabled (network or API issue):', terrainErr);
-          }
-
-          // Sky atmosphere (MapLibre v4 sky layer)
-          try {
-            gisMap.addLayer({
-              id: 'sky',
-              type: 'sky',
-              paint: {
-                'sky-type': 'atmosphere',
-                'sky-atmosphere-sun': [0.0, 90.0],
-                'sky-atmosphere-sun-intensity': 15,
-                'sky-atmosphere-color': '#a8c8ff'
-              }
-            });
-          } catch(skyErr) {
-            console.warn('Sky layer skipped:', skyErr);
-          }
-
-        } catch(srcErr) {
-          console.warn('DEM source error:', srcErr);
-        }
-
-        // Add flood + road GIS layers (always, regardless of terrain)
-        try { addFloodWaterSource(); } catch(e) { console.error('Flood source error:', e); }
-        try { addRoadNetworkSource(); } catch(e) { console.error('Road source error:', e); }
+        try { addFloodWaterSource(); } catch (e) { console.error(e); }
+        try { addRoadNetworkSource(); } catch (e) { console.error(e); }
 
         is3DInitialized = true;
         update3DGISLayers();
-
-        // Always hide loading spinner
         loading.style.display = 'none';
         document.getElementById('depth-legend').style.display = 'flex';
       });
 
-      // Safety fallback: hide spinner after 10s no matter what
       setTimeout(() => {
         if (loading.style.display !== 'none') {
           loading.style.display = 'none';
-          if (!is3DInitialized) {
-            is3DInitialized = true;
-          }
+          is3DInitialized = true;
           document.getElementById('depth-legend').style.display = 'flex';
         }
       }, 10000);
 
-      gisMap.on('error', (e) => {
-        console.warn('MapLibre error (non-fatal):', e.error);
-      });
+      gisMap.on('error', e => console.warn('MapLibre:', e.error));
 
-      // Mouse hover inspector
-      gisMap.on('mousemove', (e) => {
+      gisMap.on('mousemove', e => {
         if (!terrain3DData) return;
-        const lng = e.lngLat.lng;
-        const lat = e.lngLat.lat;
         const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
-        const W = terrain3DData.width;
-        const H = terrain3DData.height;
-        const c = Math.round(((lng - minLon) / (maxLon - minLon)) * (W - 1));
-        const r = Math.round(((lat - minLat) / (maxLat - minLat)) * (H - 1));
+        const W = terrain3DData.width, H = terrain3DData.height;
+        const c = Math.round(((e.lngLat.lng - minLon) / (maxLon - minLon)) * (W - 1));
+        const r = Math.round(((e.lngLat.lat - minLat) / (maxLat - minLat)) * (H - 1));
         if (c < 0 || c >= W || r < 0 || r >= H) return;
-        const rFlipped = H - 1 - r;  // flip row: API returns top-down
-        const elev = terrain3DData.elevation[rFlipped] ? terrain3DData.elevation[rFlipped][c] : 0;
-        const elevAbsolute = (elev + (terrain3DData.min_elevation_m || 0)).toFixed(1);
+        const rF = H - 1 - r;
+        const elev = terrain3DData.elevation[rF] ? terrain3DData.elevation[rF][c] : 0;
+        const elevAbs = (elev + (terrain3DData.min_elevation_m || 0)).toFixed(1);
         const curStep = parseInt(document.getElementById('time-slider').value);
         const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
-        const d = depths[rFlipped] ? (depths[rFlipped][c] || 0) : 0;
-        document.getElementById('hud-elev').innerText = elevAbsolute;
+        const d = depths[rF] ? (depths[rF][c] || 0) : 0;
+        document.getElementById('hud-elev').innerText = elevAbs;
         document.getElementById('hud-depth').innerText = d.toFixed(2);
-        document.getElementById('hud-wse').innerText = d > 0.04 ? `${(parseFloat(elevAbsolute) + d).toFixed(2)} m` : 'N/A';
+        document.getElementById('hud-wse').innerText = d > 0.04 ? ((parseFloat(elevAbs) + d).toFixed(2) + ' m') : 'N/A';
         const st = document.getElementById('hud-status');
-        if (d >= 0.60) { st.innerText = `Catastrophic (${d.toFixed(2)} m)`; st.style.color = '#7c3aed'; }
-        else if (d >= 0.30) { st.innerText = `High Flood (${d.toFixed(2)} m)`; st.style.color = '#ef4444'; }
-        else if (d >= 0.15) { st.innerText = `Moderate (${d.toFixed(2)} m)`; st.style.color = '#f97316'; }
-        else if (d > 0.04) { st.innerText = `Shallow (${d.toFixed(2)} m)`; st.style.color = '#f59e0b'; }
+        if (d >= 0.60) { st.innerText = 'Catastrophic (' + d.toFixed(2) + ' m)'; st.style.color = '#7c3aed'; }
+        else if (d >= 0.30) { st.innerText = 'High Flood (' + d.toFixed(2) + ' m)'; st.style.color = '#ef4444'; }
+        else if (d >= 0.15) { st.innerText = 'Moderate (' + d.toFixed(2) + ' m)'; st.style.color = '#f97316'; }
+        else if (d > 0.04) { st.innerText = 'Shallow (' + d.toFixed(2) + ' m)'; st.style.color = '#f59e0b'; }
         else { st.innerText = 'Dry Ground'; st.style.color = '#10b981'; }
       });
     }
 
-    function buildMapStyle(baseLayer) {
-      // Choose tile source based on mode
-      const satTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-      const osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-      const topoTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
-
-      let bgTile, bgAttr;
-      if (baseLayer === 'sat') { bgTile = satTiles; bgAttr = '© Esri World Imagery'; }
-      else if (baseLayer === 'street') { bgTile = osmTiles; bgAttr = '© OpenStreetMap'; }
-      else { bgTile = topoTiles; bgAttr = '© Esri Topo'; }
-
+    function buildMapStyle(base) {
+      const tiles = { sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', street: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', topo: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}' };
+      const attrs = { sat: '© Esri World Imagery', street: '© OpenStreetMap', topo: '© Esri Topo' };
       return {
-        version: 8,
-        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-        sources: {
-          'raster-base': {
-            type: 'raster',
-            tiles: [bgTile],
-            tileSize: 256,
-            attribution: bgAttr,
-            maxzoom: 19
-          }
-        },
-        layers: [
-          { id: 'background', type: 'background', paint: { 'background-color': '#0b1322' } },
-          { id: 'raster-base-layer', type: 'raster', source: 'raster-base', paint: { 'raster-opacity': 1.0 } }
-        ]
+        version: 8, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+        sources: { 'raster-base': { type: 'raster', tiles: [tiles[base]], tileSize: 256, attribution: attrs[base], maxzoom: 19 } },
+        layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0b1322' } }, { id: 'raster-base-layer', type: 'raster', source: 'raster-base' }]
       };
+    }
+
+    function buildFloodGeoJSON(step) {
+      if (!terrain3DData) return { type: 'FeatureCollection', features: [] };
+      const W = terrain3DData.width, H = terrain3DData.height;
+      const elev = terrain3DData.elevation, minElev = terrain3DData.min_elevation_m || 0;
+      const depths = terrain3DData.depth_series[step] || terrain3DData.depth_series[0];
+      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+      const dLon = (maxLon - minLon) / W, dLat = (maxLat - minLat) / H;
+      const hScale = parseFloat(document.getElementById('water-height-slider').value);
+      const features = [];
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          const rF = H - 1 - r;
+          const d = depths[r] ? (depths[r][c] || 0) : 0;
+          if (d < 0.04) continue;
+          const lon0 = minLon + c * dLon, lat0 = minLat + rF * dLat;
+          const groundAbs = (elev[r] ? elev[r][c] : 0) + minElev;
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Polygon', coordinates: [[[lon0, lat0], [lon0 + dLon, lat0], [lon0 + dLon, lat0 + dLat], [lon0, lat0 + dLat], [lon0, lat0]]] },
+            properties: { depth: d, base_height: groundAbs, extruded_height: groundAbs + d * hScale }
+          });
+        }
+      }
+      return { type: 'FeatureCollection', features };
     }
 
     function addFloodWaterSource() {
       if (!terrain3DData || !gisMap) return;
-
-      // Build flood polygon GeoJSON from depth_series grid
       const curStep = parseInt(document.getElementById('time-slider').value);
-      const floodGeoJSON = buildFloodGeoJSON(curStep);
-
-      if (gisMap.getSource('flood-water')) {
-        gisMap.getSource('flood-water').setData(floodGeoJSON);
-      } else {
-        gisMap.addSource('flood-water', { type: 'geojson', data: floodGeoJSON });
-        gisMap.addLayer({
-          id: 'flood-extrusion',
-          type: 'fill-extrusion',
-          source: 'flood-water',
-          paint: {
-            'fill-extrusion-color': [
-              'interpolate', ['linear'], ['get', 'depth'],
-              0.04, '#06b6d4',
-              0.15, '#0ea5e9',
-              0.30, '#f59e0b',
-              0.60, '#ef4444',
-              0.90, '#7c3aed'
-            ],
-            'fill-extrusion-height': ['get', 'extruded_height'],
-            'fill-extrusion-base': ['get', 'base_height'],
-            'fill-extrusion-opacity': parseFloat(document.getElementById('water-opac-slider').value)
-          }
-        });
-        // Also add a flat water surface shimmer for shallow cells
-        gisMap.addLayer({
-          id: 'flood-fill',
-          type: 'fill',
-          source: 'flood-water',
-          filter: ['<', ['get', 'depth'], 0.10],
-          paint: {
-            'fill-color': '#06b6d4',
-            'fill-opacity': 0.35
-          }
-        });
-      }
-    }
-
-    function buildFloodGeoJSON(timeStep) {
-      if (!terrain3DData) return { type: 'FeatureCollection', features: [] };
-      const W = terrain3DData.width;
-      const H = terrain3DData.height;
-      const elev = terrain3DData.elevation;
-      const minElev = terrain3DData.min_elevation_m || 0;
-      const depths = terrain3DData.depth_series[timeStep] || terrain3DData.depth_series[0];
-      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
-      const dLon = (maxLon - minLon) / W;
-      const dLat = (maxLat - minLat) / H;
-      const heightScale = parseFloat(document.getElementById('water-height-slider').value);
-      const features = [];
-
-      for (let r = 0; r < H; r++) {
-        for (let c = 0; c < W; c++) {
-          const rFlipped = H - 1 - r;
-          const d = depths[r] ? (depths[r][c] || 0) : 0;
-          if (d < 0.04) continue;
-          const lon0 = minLon + c * dLon;
-          const lat0 = minLat + rFlipped * dLat;
-          const lon1 = lon0 + dLon;
-          const lat1 = lat0 + dLat;
-          const groundElev = elev[r] ? (elev[r][c] || 0) : 0;
-          const groundAbsolute = groundElev + minElev;
-          const baseH = groundAbsolute;
-          const topH = groundAbsolute + d * heightScale;
-
-          features.push({
-            type: 'Feature',
-            geometry: { type: 'Polygon', coordinates: [[[lon0, lat0],[lon1, lat0],[lon1, lat1],[lon0, lat1],[lon0, lat0]]] },
-            properties: { depth: d, base_height: baseH, extruded_height: topH }
-          });
+      const geo = buildFloodGeoJSON(curStep);
+      if (gisMap.getSource('flood-water')) { gisMap.getSource('flood-water').setData(geo); return; }
+      gisMap.addSource('flood-water', { type: 'geojson', data: geo });
+      gisMap.addLayer({
+        id: 'flood-extrusion', type: 'fill-extrusion', source: 'flood-water', paint: {
+          'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'depth'], 0.04, '#06b6d4', 0.15, '#0ea5e9', 0.30, '#f59e0b', 0.60, '#ef4444', 0.90, '#7c3aed'],
+          'fill-extrusion-height': ['get', 'extruded_height'],
+          'fill-extrusion-base': ['get', 'base_height'],
+          'fill-extrusion-opacity': parseFloat(document.getElementById('water-opac-slider').value)
         }
-      }
-
-      return { type: 'FeatureCollection', features };
+      });
+      gisMap.addLayer({ id: 'flood-fill', type: 'fill', source: 'flood-water', filter: ['<', ['get', 'depth'], 0.10], paint: { 'fill-color': '#06b6d4', 'fill-opacity': 0.3 } });
     }
 
     function addRoadNetworkSource() {
       if (!currentRoadRiskGeoJSON || !gisMap) return;
       const vClass = document.getElementById('vehicle-select').value;
-      const roadGeoJSON = buildRoadGeoJSON(currentRoadRiskGeoJSON, vClass);
-
-      if (gisMap.getSource('roads-gis')) {
-        gisMap.getSource('roads-gis').setData(roadGeoJSON);
-      } else {
-        gisMap.addSource('roads-gis', { type: 'geojson', data: roadGeoJSON });
-
-        // Road casing (outline)
-        gisMap.addLayer({
-          id: 'roads-casing',
-          type: 'line',
-          source: 'roads-gis',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: {
-            'line-color': '#0f172a',
-            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8],
-            'line-opacity': 0.7
-          }
-        }, 'flood-extrusion');
-
-        // Road fill colored by risk
-        gisMap.addLayer({
-          id: 'roads-risk',
-          type: 'line',
-          source: 'roads-gis',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: {
-            'line-color': ['get', 'color'],
-            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 16, 5],
-            'line-opacity': 0.95
-          }
-        });
-      }
-    }
-
-    function buildRoadGeoJSON(geoJSON, vClass) {
-      const features = (geoJSON.features || []).map(f => {
-        const p = f.properties;
-        const passable = p[`passable_${vClass}`];
-        const danger = p.danger_score || 0;
-        let color = '#10b981';
-        if (!passable) color = '#ef4444';
-        else if (danger > 0.3) color = '#f59e0b';
-        return { ...f, properties: { ...p, color } };
-      });
-      return { type: 'FeatureCollection', features };
+      const geo = {
+        type: 'FeatureCollection', features: (currentRoadRiskGeoJSON.features || []).map(f => {
+          const p = f.properties; const passable = p['passable_' + vClass]; const danger = p.danger_score || 0;
+          let color = '#10b981'; if (!passable) color = '#ef4444'; else if (danger > 0.3) color = '#f59e0b';
+          return { ...f, properties: { ...p, color } };
+        })
+      };
+      if (gisMap.getSource('roads-gis')) { gisMap.getSource('roads-gis').setData(geo); return; }
+      gisMap.addSource('roads-gis', { type: 'geojson', data: geo });
+      gisMap.addLayer({ id: 'roads-casing', type: 'line', source: 'roads-gis', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0f172a', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8], 'line-opacity': 0.6 } }, 'flood-extrusion');
+      gisMap.addLayer({ id: 'roads-risk', type: 'line', source: 'roads-gis', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 16, 5], 'line-opacity': 0.95 } });
     }
 
     function update3DGISLayers() {
       if (!is3DInitialized || !gisMap || !gisMap.isStyleLoaded()) return;
       const curStep = parseInt(document.getElementById('time-slider').value);
-
-      // Update flood water
       if (gisMap.getSource('flood-water')) {
         gisMap.getSource('flood-water').setData(buildFloodGeoJSON(curStep));
-        const opac = parseFloat(document.getElementById('water-opac-slider').value);
-        gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-opacity', opac);
-        // Update color based on water mode
+        gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-opacity', parseFloat(document.getElementById('water-opac-slider').value));
         if (waterVisualMode === 'hazard') {
-          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', [
-            'step', ['get', 'depth'],
-            '#10b981', 0.15, '#f59e0b', 0.30, '#ef4444', 0.60, '#7c3aed'
-          ]);
+          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', ['step', ['get', 'depth'], '#10b981', 0.15, '#f59e0b', 0.30, '#ef4444', 0.60, '#7c3aed']);
         } else {
-          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', [
-            'interpolate', ['linear'], ['get', 'depth'],
-            0.04, '#06b6d4', 0.15, '#0ea5e9', 0.30, '#f59e0b', 0.60, '#ef4444', 0.90, '#7c3aed'
-          ]);
+          gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-color', ['interpolate', ['linear'], ['get', 'depth'], 0.04, '#06b6d4', 0.15, '#0ea5e9', 0.30, '#f59e0b', 0.60, '#ef4444', 0.90, '#7c3aed']);
         }
       }
-
-      // Update roads
       if (currentRoadRiskGeoJSON) {
-        const vClass = document.getElementById('vehicle-select').value;
         if (gisMap.getSource('roads-gis')) {
-          gisMap.getSource('roads-gis').setData(buildRoadGeoJSON(currentRoadRiskGeoJSON, vClass));
-        } else {
-          addRoadNetworkSource();
-        }
+          const vClass = document.getElementById('vehicle-select').value;
+          const geo = {
+            type: 'FeatureCollection', features: (currentRoadRiskGeoJSON.features || []).map(f => {
+              const p = f.properties; const passable = p['passable_' + vClass]; const danger = p.danger_score || 0;
+              let color = '#10b981'; if (!passable) color = '#ef4444'; else if (danger > 0.3) color = '#f59e0b';
+              return { ...f, properties: { ...p, color } };
+            })
+          };
+          gisMap.getSource('roads-gis').setData(geo);
+        } else { addRoadNetworkSource(); }
       }
-    }
-
-    function update3DFacilityMarkers(features) {
-      // Remove existing markers
-      gis3dMarkers.forEach(m => m.remove());
-      gis3dMarkers = [];
-      if (!gisMap || !is3DInitialized) return;
-
-      features.forEach(f => {
-        const p = f.properties;
-        const coords = f.geometry.coordinates;
-        const isIso = p.is_isolated;
-
-        const el = document.createElement('div');
-        el.style.cssText = `width:14px; height:14px; border-radius:50%; background:${isIso ? '#ef4444' : '#06b6d4'}; border:2px solid white; box-shadow:0 0 8px ${isIso ? '#ef4444' : '#06b6d4'}; cursor:pointer;`;
-
-        const popup = new maplibregl.Popup({ offset: 12, closeButton: false })
-          .setHTML(`<div style="background:#1e293b;color:#f8fafc;padding:8px;border-radius:6px;font-size:0.8rem;"><strong>${p.name||'Emergency Facility'}</strong><br/>${p.amenity||'Facility'}<br/><span style="color:${isIso?'#ef4444':'#10b981'};font-weight:600;">${isIso?'ISOLATED':'Accessible'}</span></div>`);
-
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([coords[0], coords[1]])
-          .setPopup(popup)
-          .addTo(gisMap);
-        gis3dMarkers.push(marker);
-      });
     }
 
     function switchBaseLayer(mode) {
       activeBaseLayer = mode;
       if (!gisMap) return;
-      // Update raster tile source
-      const satTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-      const osmTiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-      const topoTiles = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
-      const tileMap = { sat: satTiles, street: osmTiles, topo: topoTiles };
-      if (gisMap.getSource('raster-base')) {
-        // Update tiles - requires style reload for raster sources
-        gisMap.setStyle(buildMapStyle(mode));
-        gisMap.once('style.load', () => {
-          try {
-            gisMap.addSource('dem-terrain', {
-              type: 'raster-dem',
-              tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-              tileSize: 256, maxzoom: 14, encoding: 'terrarium'
-            });
-            const exag = parseFloat(document.getElementById('exag-slider').value);
-            gisMap.setTerrain({ source: 'dem-terrain', exaggeration: exag });
-          } catch(e) { console.warn('Terrain re-init skipped:', e); }
-          try {
-            gisMap.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0.0,90.0], 'sky-atmosphere-sun-intensity': 15, 'sky-atmosphere-color': '#a8c8ff' } });
-          } catch(e) {}
-          addFloodWaterSource();
-          addRoadNetworkSource();
-        });
-      }
-      ['btn-layer-sat','btn-layer-street','btn-layer-topo'].forEach(id => document.getElementById(id).className = 'btn-secondary');
-      document.getElementById(`btn-layer-${mode}`).className = 'btn-primary';
+      gisMap.setStyle(buildMapStyle(mode));
+      gisMap.once('style.load', () => {
+        try { gisMap.addSource('dem-terrain', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 14, encoding: 'terrarium' }); gisMap.setTerrain({ source: 'dem-terrain', exaggeration: parseFloat(document.getElementById('exag-slider').value) }); } catch (e) { }
+        try { gisMap.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0.0, 90.0], 'sky-atmosphere-sun-intensity': 15, 'sky-atmosphere-color': '#a8c8ff' } }); } catch (e) { }
+        addFloodWaterSource(); addRoadNetworkSource();
+      });
+      ['btn-layer-sat', 'btn-layer-street', 'btn-layer-topo'].forEach(id => document.getElementById(id).className = 'btn-secondary');
+      document.getElementById('btn-layer-' + mode).className = 'btn-primary';
+    }
+
+    function setWaterMode(mode) {
+      waterVisualMode = mode;
+      document.getElementById('btn-water-real').className = mode === 'realistic' ? 'btn-primary' : 'btn-secondary';
+      document.getElementById('btn-water-hazard').className = mode === 'hazard' ? 'btn-primary' : 'btn-secondary';
+      if (is3DInitialized) update3DGISLayers();
+    }
+
+    function gisCamera(preset) {
+      if (!gisMap) return;
+      const presets = { flyover: { center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20 }, overhead: { center: STUDY_CENTER, zoom: 14, pitch: 0, bearing: 0 }, horizon: { center: STUDY_CENTER, zoom: 12.8, pitch: 75, bearing: 15 } };
+      gisMap.easeTo({ ...presets[preset], duration: 1200 });
     }
 
     // ==========================================
-    // MODE SWITCHER: 2D ↔ 3D
+    // CESIUMJS 3D GLOBE WITH OSM BUILDINGS
     // ==========================================
-    const btn2D = document.getElementById('btn-mode-2d');
-    const btn3D = document.getElementById('btn-mode-3d');
-    const mapContainer = document.getElementById('map');
-    const gis3dContainer = document.getElementById('gis3d-container');
-    const hud3D = document.getElementById('hud-3d');
-    const card3D = document.getElementById('card-3d-controls');
-    const cardVehicle = document.getElementById('card-vehicle-select');
-    const cardRouting = document.getElementById('card-routing-tool');
-    const depthLegend = document.getElementById('depth-legend');
+    let cesiumViewer = null;
+    let isCesiumInitialized = false;
+    let cesiumOsmBuildings = null;
+    let cesiumFloodDataSource = null;
+    let cesiumRoadDataSource = null;
+    let cesiumFacilityDataSource = null;
+    let cesiumLayerState = { buildings: true, flood: true, roads: true, facilities: true };
+    let cesiumWaterMode = 'realistic';
+    let cesiumToken = '';
 
-    btn2D.addEventListener('click', () => {
-      btn2D.classList.replace('btn-secondary', 'btn-primary');
-      btn3D.classList.replace('btn-primary', 'btn-secondary');
-      mapContainer.style.display = 'block';
-      gis3dContainer.style.display = 'none';
-      hud3D.style.display = 'none';
-      card3D.style.display = 'none';
-      depthLegend.style.display = 'none';
-      cardVehicle.style.display = 'flex';
-      cardRouting.style.display = 'flex';
-      map.invalidateSize();
-    });
-
-    btn3D.addEventListener('click', () => {
-      btn3D.classList.replace('btn-secondary', 'btn-primary');
-      btn2D.classList.replace('btn-primary', 'btn-secondary');
-      mapContainer.style.display = 'none';
-      gis3dContainer.style.display = 'block';
-      hud3D.style.display = 'flex';
-      card3D.style.display = 'flex';
-      cardVehicle.style.display = 'flex';
-      cardRouting.style.display = 'none';
-      init3DDigitalTwin();
-      if (gisMap) gisMap.resize();
-    });
-
-    // ==========================================
-    // TIME SLIDER
-    // ==========================================
-    const timeSlider = document.getElementById('time-slider');
-    timeSlider.addEventListener('input', e => {
-      document.getElementById('time-display').innerText = `T+${e.target.value} hours`;
-      loadRoadRisk();
-      loadFacilities();
-      if (is3DInitialized) update3DGISLayers();
-    });
-
-    // Play/Pause Simulation
-    const playBtn = document.getElementById('btn-play-sim');
-    playBtn.addEventListener('click', () => {
-      isPlayingSimulation = !isPlayingSimulation;
-      if (isPlayingSimulation) {
-        playBtn.innerText = '⏸ Pause Simulation';
-        playBtn.classList.add('btn-active');
-        simInterval = setInterval(() => {
-          let cur = parseInt(timeSlider.value);
-          cur = (cur + 1) % 6;
-          timeSlider.value = cur;
-          document.getElementById('time-display').innerText = `T+${cur} hours`;
-          loadRoadRisk();
-          loadFacilities();
-          if (is3DInitialized) update3DGISLayers();
-        }, 1200);
-      } else {
-        playBtn.innerText = '▶ Play Simulation';
-        playBtn.classList.remove('btn-active');
-        clearInterval(simInterval);
+    function toggleCesiumLayer(layerKey) {
+      cesiumLayerState[layerKey] = !cesiumLayerState[layerKey];
+      const on = cesiumLayerState[layerKey];
+      const btn = document.getElementById('btn-clyr-' + layerKey);
+      if (btn) btn.className = 'btn-cesium' + (on ? ' active' : '');
+      if (layerKey === 'buildings' && cesiumOsmBuildings) cesiumOsmBuildings.show = on;
+      if (layerKey === 'flood') {
+        if (cesiumFloodImageryLayer) cesiumFloodImageryLayer.show = on;
+        if (cesiumWaterPrimitive) cesiumWaterPrimitive.show = on;
       }
-    });
+      if (layerKey === 'roads' && cesiumRoadDataSource) cesiumRoadDataSource.show = on;
+      if (layerKey === 'facilities' && cesiumFacilityDataSource) cesiumFacilityDataSource.show = on;
+    }
+
+    async function initCesiumViewer() {
+      if (isCesiumInitialized) return;
+      if (typeof Cesium === 'undefined') {
+        document.getElementById('cesium-status').innerText = '✗ CesiumJS failed to load (check internet/DNS)';
+        return;
+      }
+      const loading = document.getElementById('cesium-loading');
+      loading.style.display = 'flex';
+      document.getElementById('cesium-status').innerText = '⬤ Fetching config...';
+
+      // Fetch token securely from backend
+      try {
+        const cfg = await fetch('/api/config');
+        const cfgData = await cfg.json();
+        cesiumToken = cfgData.cesium_token || '';
+      } catch (e) { console.warn('Config fetch failed:', e); }
+
+      if (!cesiumToken) {
+        loading.style.display = 'none';
+        document.getElementById('cesium-status').innerText = '✗ No Cesium ion token found in .env';
+        return;
+      }
+
+      Cesium.Ion.defaultAccessToken = cesiumToken;
+
+      // Fetch terrain data if not yet loaded
+      if (!terrain3DData) {
+        try {
+          const r = await fetch('/api/terrain/3d');
+          if (r.ok) terrain3DData = await r.json();
+        } catch (e) { }
+      }
+
+      try {
+        document.getElementById('cesium-status').innerText = '⬤ Initializing globe...';
+
+        // Create viewer with Cesium World Terrain
+        cesiumViewer = new Cesium.Viewer('cesium-container', {
+          terrain: Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true, requestWaterMask: true }),
+          animation: false,
+          baseLayerPicker: false,
+          fullscreenButton: false,
+          vrButton: false,
+          geocoder: false,
+          homeButton: false,
+          infoBox: true,
+          sceneModePicker: false,
+          selectionIndicator: true,
+          timeline: false,
+          navigationHelpButton: false,
+          navigationInstructionsInitiallyVisible: false,
+          shadows: true,
+          terrainShadows: Cesium.ShadowMode.ENABLED,
+        });
+
+        // Set Esri World Imagery as base (free, no key)
+        const esriImagery = new Cesium.UrlTemplateImageryProvider({
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          credit: '© Esri World Imagery'
+        });
+        cesiumViewer.imageryLayers.addImageryProvider(esriImagery);
+
+        // Enable lighting
+        cesiumViewer.scene.globe.enableLighting = true;
+        cesiumViewer.scene.atmosphere.brightnessShift = 0.2;
+        cesiumViewer.scene.globe.depthTestAgainstTerrain = true;
+
+        document.getElementById('cesium-status').innerText = '⬤ Loading OSM 3D Buildings...';
+
+        // OSM Buildings 3D Tiles from Cesium ion (Asset ID 96188 — free)
+        try {
+          cesiumOsmBuildings = await Cesium.createOsmBuildingsAsync();
+          cesiumViewer.scene.primitives.add(cesiumOsmBuildings);
+          document.getElementById('ces-buildings').innerText = 'OSM 3D Tiles ✓';
+          document.getElementById('cesium-status').innerText = '⬤ Buildings loaded ✓';
+        } catch (e) {
+          console.warn('OSM buildings:', e);
+          document.getElementById('ces-buildings').innerText = 'OSM Buildings (retrying...)';
+          document.getElementById('cesium-status').innerText = '⬤ Buildings: ' + e.message;
+        }
+
+        // Fly to study area
+        cesiumViewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(STUDY_CENTER[0], STUDY_CENTER[1] - 0.012, 2200),
+          orientation: { heading: Cesium.Math.toRadians(-20), pitch: Cesium.Math.toRadians(-35), roll: 0 },
+          duration: 2.5
+        });
+
+        // Add road layer
+        cesiumRoadDataSource = new Cesium.CustomDataSource('roads');
+        cesiumViewer.dataSources.add(cesiumRoadDataSource);
+
+        // Add facility layer
+        cesiumFacilityDataSource = new Cesium.CustomDataSource('facilities');
+        cesiumViewer.dataSources.add(cesiumFacilityDataSource);
+
+        // Hover inspector for terrain + buildings
+        const handler = new Cesium.ScreenSpaceEventHandler(cesiumViewer.scene.canvas);
+        handler.setInputAction((movement) => {
+          if (!terrain3DData) return;
+          const picked = cesiumViewer.scene.pick(movement.endPosition);
+          const targetEl = document.getElementById('ces-hover-target');
+          if (picked && picked.getProperty) {
+            const bName = picked.getProperty('name') || picked.getProperty('building') || 'OSM Building';
+            if (targetEl) targetEl.innerText = String(bName).substring(0, 24);
+          } else if (targetEl) {
+            targetEl.innerText = 'Terrain';
+          }
+          const ray = cesiumViewer.camera.getPickRay(movement.endPosition);
+          const cartesian = ray ? cesiumViewer.scene.globe.pick(ray, cesiumViewer.scene) : null;
+          if (!cartesian) return;
+          const carto = Cesium.Cartographic.fromCartesian(cartesian);
+          const lon = Cesium.Math.toDegrees(carto.longitude);
+          const lat = Cesium.Math.toDegrees(carto.latitude);
+          const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+          const W = terrain3DData.width, H = terrain3DData.height;
+          const c = Math.round(((lon - minLon) / (maxLon - minLon)) * (W - 1));
+          const rFromSouth = Math.round(((lat - minLat) / (maxLat - minLat)) * (H - 1));
+          if (c < 0 || c >= W || rFromSouth < 0 || rFromSouth >= H) return;
+          const r = H - 1 - rFromSouth;
+          const elev = (terrain3DData.elevation[r] ? terrain3DData.elevation[r][c] : 0) + (terrain3DData.min_elevation_m || 0);
+          const curStep = parseInt(document.getElementById('time-slider').value);
+          const depths = terrain3DData.depth_series[curStep] || terrain3DData.depth_series[0];
+          const d = depths[r] ? (depths[r][c] || 0) : 0;
+          document.getElementById('ces-hover-elev').innerText = elev.toFixed(1);
+          document.getElementById('ces-hover-depth').innerText = d.toFixed(2);
+        }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+        isCesiumInitialized = true;
+        loading.style.display = 'none';
+        document.getElementById('depth-legend-cesium').style.display = 'flex';
+
+        // Render ground-draped smooth flood water + roads + facilities
+        await updateCesiumFlood();
+        if (currentRoadRiskGeoJSON) updateCesiumRoads();
+        if (currentFacilitiesFeatures.length) updateCesiumFacilities(currentFacilitiesFeatures);
+
+      } catch (e) {
+        console.error('CesiumJS init error:', e);
+        loading.style.display = 'none';
+        document.getElementById('cesium-status').innerText = '✗ Error: ' + e.message;
+      }
+    }
+
+    let cesiumFloodImageryLayer = null;
+    let cesiumWaterPrimitive = null;
+    let cesiumFloodRenderSeq = 0;
+    const cesiumTerrainGridCache = {};
+
+    async function ensureCesiumTerrainGrid(cityId) {
+      if (!cesiumViewer) return null;
+      if (cesiumTerrainGridCache[cityId]) return cesiumTerrainGridCache[cityId];
+      try {
+        const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+        const N = 36;
+        const positions = [];
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const lon = minLon + (c / (N - 1)) * (maxLon - minLon);
+            const lat = minLat + (r / (N - 1)) * (maxLat - minLat);
+            positions.push(Cesium.Cartographic.fromDegrees(lon, lat));
+          }
+        }
+        const updated = await Cesium.sampleTerrainMostDetailed(cesiumViewer.terrainProvider, positions);
+        const grid = { N, bbox: [...STUDY_BBOX], heights: updated.map(p => Number.isFinite(p.height) ? p.height : -90.0) };
+        cesiumTerrainGridCache[cityId] = grid;
+        return grid;
+      } catch (e) {
+        console.warn('Cesium terrain sampling fallback:', e);
+        return null;
+      }
+    }
+
+    function sampleGridBilinear(grid, lon, lat) {
+      const [minLon, minLat, maxLon, maxLat] = grid.bbox;
+      const { N, heights } = grid;
+      const u = Math.min(1, Math.max(0, (lon - minLon) / (maxLon - minLon))) * (N - 1);
+      const v = Math.min(1, Math.max(0, (lat - minLat) / (maxLat - minLat))) * (N - 1);
+      const c0 = Math.floor(u), r0 = Math.floor(v);
+      const c1 = Math.min(N - 1, c0 + 1), r1 = Math.min(N - 1, r0 + 1);
+      const tx = u - c0, ty = v - r0;
+      const h00 = heights[r0 * N + c0], h10 = heights[r0 * N + c1];
+      const h01 = heights[r1 * N + c0], h11 = heights[r1 * N + c1];
+      return (h00 * (1 - tx) + h10 * tx) * (1 - ty) + (h01 * (1 - tx) + h11 * tx) * ty;
+    }
+
+    function buildCesiumWaterMesh(terrainGrid, step, minDepth, opac) {
+      if (!terrain3DData || !terrainGrid) return null;
+      const W = terrain3DData.width, H = terrain3DData.height;
+      const depths = terrain3DData.depth_series[step] || terrain3DData.depth_series[0];
+      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+
+      const M = 120; // 120x120 smooth mesh
+      const depthGrid = new Float32Array(M * M);
+      const lonArr = new Float64Array(M);
+      const latArr = new Float64Array(M);
+
+      for (let i = 0; i < M; i++) {
+        lonArr[i] = minLon + (i / (M - 1)) * (maxLon - minLon);
+        latArr[i] = minLat + (i / (M - 1)) * (maxLat - minLat);
+      }
+
+      // Bilinearly sample flood depth onto M x M mesh (row 0 in depths is maxLat, rFromSouth 0 is minLat)
+      for (let rS = 0; rS < M; rS++) {
+        const fy = (1.0 - rS / (M - 1)) * (H - 1);
+        const r0 = Math.floor(fy), r1 = Math.min(H - 1, r0 + 1), ty = fy - r0;
+        const row0 = depths[r0] || [], row1 = depths[r1] || [];
+        for (let c = 0; c < M; c++) {
+          const fx = (c / (M - 1)) * (W - 1);
+          const c0 = Math.floor(fx), c1 = Math.min(W - 1, c0 + 1), tx = fx - c0;
+          const d = ((row0[c0] || 0) * (1 - tx) + (row0[c1] || 0) * tx) * (1 - ty) +
+            ((row1[c0] || 0) * (1 - tx) + (row1[c1] || 0) * tx) * ty;
+          depthGrid[rS * M + c] = d;
+        }
+      }
+
+      // Build triangles only where at least one vertex is wet
+      const vertMap = new Int32Array(M * M).fill(-1);
+      const posList = [];
+      const normList = [];
+      const stList = [];
+      const indices = [];
+
+      function getOrAddVertex(rS, c) {
+        const k = rS * M + c;
+        if (vertMap[k] !== -1) return vertMap[k];
+        const lon = lonArr[c], lat = latArr[rS];
+        const d = depthGrid[k];
+        const gH = sampleGridBilinear(terrainGrid, lon, lat);
+        const z = d >= minDepth ? (gH + Math.max(0.22, d * 1.4)) : (gH - 0.85);
+        const cart = Cesium.Cartesian3.fromDegrees(lon, lat, z, Cesium.Ellipsoid.WGS84);
+        const norm = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(cart);
+        const idx = posList.length / 3;
+        posList.push(cart.x, cart.y, cart.z);
+        normList.push(norm.x, norm.y, norm.z);
+        stList.push((c / (M - 1)) * 22.0, (rS / (M - 1)) * 22.0);
+        vertMap[k] = idx;
+        return idx;
+      }
+
+      for (let rS = 0; rS < M - 1; rS++) {
+        for (let c = 0; c < M - 1; c++) {
+          const d00 = depthGrid[rS * M + c];
+          const d10 = depthGrid[rS * M + c + 1];
+          const d01 = depthGrid[(rS + 1) * M + c];
+          const d11 = depthGrid[(rS + 1) * M + c + 1];
+          if (d00 < minDepth && d10 < minDepth && d01 < minDepth && d11 < minDepth) continue;
+
+          const i00 = getOrAddVertex(rS, c);
+          const i10 = getOrAddVertex(rS, c + 1);
+          const i01 = getOrAddVertex(rS + 1, c);
+          const i11 = getOrAddVertex(rS + 1, c + 1);
+          indices.push(i00, i10, i11);
+          indices.push(i00, i11, i01);
+        }
+      }
+
+      if (indices.length === 0) return null;
+
+      const geometry = new Cesium.Geometry({
+        attributes: {
+          position: new Cesium.GeometryAttribute({
+            componentDatatype: Cesium.ComponentDatatype.DOUBLE,
+            componentsPerAttribute: 3,
+            values: new Float64Array(posList),
+          }),
+          normal: new Cesium.GeometryAttribute({
+            componentDatatype: Cesium.ComponentDatatype.FLOAT,
+            componentsPerAttribute: 3,
+            values: new Float32Array(normList),
+          }),
+          st: new Cesium.GeometryAttribute({
+            componentDatatype: Cesium.ComponentDatatype.FLOAT,
+            componentsPerAttribute: 2,
+            values: new Float32Array(stList),
+          }),
+        },
+        indices: new Uint32Array(indices),
+        primitiveType: Cesium.PrimitiveType.TRIANGLES,
+        boundingSphere: Cesium.BoundingSphere.fromVertices(posList),
+      });
+
+      return new Cesium.Primitive({
+        geometryInstances: new Cesium.GeometryInstance({ geometry }),
+        appearance: new Cesium.MaterialAppearance({
+          material: Cesium.Material.fromType('Water', {
+            baseWaterColor: new Cesium.Color(0.05, 0.22, 0.30, opac),
+            blendColor: new Cesium.Color(0.11, 0.36, 0.44, opac),
+            normalMap: Cesium.buildModuleUrl('Assets/Textures/waterNormals.jpg'),
+            frequency: 450.0,
+            animationSpeed: 0.007,
+            amplitude: 4.5,
+            specularIntensity: 0.85,
+            fadeFactor: 1.0,
+          }),
+          translucent: true,
+          closed: false,
+        }),
+        asynchronous: false,
+        show: cesiumLayerState.flood,
+      });
+    }
+
+    async function updateCesiumFlood() {
+      if (!isCesiumInitialized || !cesiumViewer || !terrain3DData) return;
+      const renderSeq = ++cesiumFloodRenderSeq;
+
+      const curStep = parseInt(document.getElementById('time-slider').value);
+      const [minLon, minLat, maxLon, maxLat] = STUDY_BBOX;
+      const minDepth = parseFloat(document.getElementById('cesium-height-slider').value) || 0.04;
+      const opac = parseFloat(document.getElementById('cesium-opac-slider').value);
+
+      document.getElementById('ces-timestep').innerText = formatStepShort(curStep);
+
+      // 1. In Realistic mode, build animated 3D WebGL Water mesh with normal-mapped ripples & sun specular
+      if (cesiumWaterMode === 'realistic') {
+        const cityId = (terrain3DData && terrain3DData.city_id) || 'default';
+        const terrainGrid = await ensureCesiumTerrainGrid(cityId);
+        if (renderSeq !== cesiumFloodRenderSeq) return;
+        const newWaterPrim = buildCesiumWaterMesh(terrainGrid, curStep, minDepth, opac);
+        if (cesiumWaterPrimitive) {
+          cesiumViewer.scene.primitives.remove(cesiumWaterPrimitive);
+          cesiumWaterPrimitive = null;
+        }
+        if (newWaterPrim) {
+          cesiumWaterPrimitive = cesiumViewer.scene.primitives.add(newWaterPrim);
+        }
+      } else if (cesiumWaterPrimitive) {
+        cesiumViewer.scene.primitives.remove(cesiumWaterPrimitive);
+        cesiumWaterPrimitive = null;
+      }
+
+      // 2. Ground-draped depth layer (subtle underlay in realistic mode for shallow puddles, full in hazard mode)
+      const rendered = renderFloodCanvasDataUrl(curStep, cesiumWaterMode, minDepth);
+      if (!rendered) return;
+
+      try {
+        const provider = await Cesium.SingleTileImageryProvider.fromUrl(rendered.dataUrl, {
+          rectangle: Cesium.Rectangle.fromDegrees(minLon, minLat, maxLon, maxLat),
+          tileWidth: rendered.CW,
+          tileHeight: rendered.CH
+        });
+        if (renderSeq !== cesiumFloodRenderSeq) return;
+
+        const newLayer = cesiumViewer.imageryLayers.addImageryProvider(provider);
+        newLayer.alpha = cesiumWaterMode === 'realistic' ? opac * 0.35 : opac;
+        newLayer.show = cesiumLayerState.flood;
+        if (cesiumFloodImageryLayer) {
+          cesiumViewer.imageryLayers.remove(cesiumFloodImageryLayer, true);
+        }
+        cesiumFloodImageryLayer = newLayer;
+        document.getElementById('ces-flood-status').innerText =
+          rendered.wetCells + (cesiumWaterMode === 'realistic' ? ' wet cells (3D Shader)' : ' wet cells (Hazard)');
+      } catch (err) {
+        console.warn('Cesium flood imagery error:', err);
+      }
+    }
+
+    function updateCesiumRoads() {
+      if (!isCesiumInitialized || !cesiumRoadDataSource || !currentRoadRiskGeoJSON) return;
+      cesiumRoadDataSource.entities.removeAll();
+      const vClass = document.getElementById('vehicle-select').value;
+
+      (currentRoadRiskGeoJSON.features || []).forEach(f => {
+        const p = f.properties, geom = f.geometry;
+        if (!geom) return;
+        const passable = p['passable_' + vClass];
+        const danger = p.danger_score || 0;
+        let color;
+        if (!passable) color = Cesium.Color.fromCssColorString('#ef4444');
+        else if (danger > 0.3) color = Cesium.Color.fromCssColorString('#f59e0b');
+        else color = Cesium.Color.fromCssColorString('#10b981');
+
+        const coords = geom.type === 'LineString' ? [geom.coordinates] : (geom.coordinates || []);
+        coords.forEach(line => {
+          if (!line || line.length < 2) return;
+          const positions = line.map(pt => Cesium.Cartesian3.fromDegrees(pt[0], pt[1]));
+          cesiumRoadDataSource.entities.add({
+            polyline: {
+              positions,
+              width: passable ? 3.5 : 5.5,
+              material: passable
+                ? color.withAlpha(0.85)
+                : new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.25, color }),
+              clampToGround: true,
+              classificationType: Cesium.ClassificationType.TERRAIN
+            }
+          });
+        });
+      });
+      cesiumRoadDataSource.show = cesiumLayerState.roads;
+    }
+
+    function updateCesiumFacilities(features) {
+      if (!isCesiumInitialized || !cesiumFacilityDataSource) return;
+      cesiumFacilityDataSource.entities.removeAll();
+      features.forEach(f => {
+        const p = f.properties, c = f.geometry.coordinates;
+        const isIso = p.is_isolated;
+        cesiumFacilityDataSource.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(c[0], c[1], 20),
+          point: {
+            pixelSize: isIso ? 14 : 11,
+            color: isIso ? Cesium.Color.fromCssColorString('#ef4444') : Cesium.Color.fromCssColorString('#06b6d4'),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2,
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+            scaleByDistance: new Cesium.NearFarScalar(100, 1.5, 10000, 0.6)
+          },
+          label: {
+            text: (p.name || p.amenity || 'Facility').substring(0, 20),
+            font: '11px Inter, sans-serif',
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+            pixelOffset: new Cesium.Cartesian2(0, -18),
+            heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 3000)
+          },
+          description: '<div style="background:#1e293b;color:#f8fafc;padding:10px;border-radius:6px;">' +
+            '<strong>' + (p.name || 'Emergency Facility') + '</strong><br/>' +
+            (p.amenity || '') + '<br/>' +
+            '<span style="color:' + (isIso ? '#ef4444' : '#10b981') + ';font-weight:600;">' +
+            (isIso ? '🚨 ISOLATED / CUT OFF' : '✓ Accessible') + '</span></div>'
+        });
+      });
+    }
+
+    function setCesiumWaterMode(mode) {
+      cesiumWaterMode = mode;
+      document.getElementById('btn-cwater-real').className = 'btn-cesium' + (mode === 'realistic' ? ' active' : '');
+      document.getElementById('btn-cwater-haz').className = 'btn-cesium' + (mode === 'hazard' ? ' active' : '');
+      if (isCesiumInitialized) updateCesiumFlood();
+    }
+
+    function cesiumCamera(preset) {
+      if (!cesiumViewer) return;
+      const [lon, lat] = STUDY_CENTER;
+      const isFine = terrain3DData && terrain3DData.cell_size_m && terrain3DData.cell_size_m < 10;
+      const flyDist = isFine ? 1400 : 2500;
+      const topDist = isFine ? 2200 : 4000;
+      const opts = {
+        flyover: { destination: Cesium.Cartesian3.fromDegrees(lon, lat - (isFine ? 0.008 : 0.015), flyDist), orientation: { heading: Cesium.Math.toRadians(-20), pitch: Cesium.Math.toRadians(-35), roll: 0 } },
+        overhead: { destination: Cesium.Cartesian3.fromDegrees(lon, lat, topDist), orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 } },
+        street: { destination: Cesium.Cartesian3.fromDegrees(lon, lat - 0.003, 350), orientation: { heading: Cesium.Math.toRadians(10), pitch: Cesium.Math.toRadians(-15), roll: 0 } }
+      };
+      cesiumViewer.camera.flyTo({ ...opts[preset], duration: 2.0 });
+    }
+
+    async function switchCity(cityId) {
+      const sel = document.getElementById('city-select');
+      sel.disabled = true;
+      try {
+        const res = await fetch('/api/city/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ city_id: cityId })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const info = await res.json();
+
+        STUDY_BBOX = info.bbox;
+        STUDY_CENTER = [info.center_lon, info.center_lat];
+        document.getElementById('city-subtitle').innerText = info.name + ' · Physics-AI + GIS + CesiumJS';
+        document.getElementById('realtime-coords-note').innerText =
+          'Live sync from Open-Meteo (' + info.center_lat.toFixed(2) + '°, ' + info.center_lon.toFixed(2) + '°). Free & keyless.';
+
+        const simSel = document.getElementById('sim-scenario-select');
+        if (cityId === 'nyc_lower_manhattan') {
+          simSel.innerHTML =
+            '<option value="ida2021" selected>Hurricane Ida (Sep 2021 NYC, 80 mm/hr)</option>' +
+            '<option value="sandy2012">Hurricane Sandy (Oct 2012 NYC, 115 mm/hr)</option>' +
+            '<option value="50yr">50-Year Extreme Cloudburst (90 mm/hr)</option>' +
+            '<option value="10yr">10-Year Monsoon/Urban Storm (45 mm/hr)</option>' +
+            '<option value="100yr">100-Year Catastrophic Deluge (150 mm/hr)</option>';
+        } else {
+          simSel.innerHTML =
+            '<option value="50yr" selected>50-Year Extreme Cloudburst (90 mm/hr)</option>' +
+            '<option value="august2018">August 2018 Kerala Mega-Flood (GPM IMERG)</option>' +
+            '<option value="10yr">10-Year Monsoon Storm (45 mm/hr)</option>' +
+            '<option value="100yr">100-Year Catastrophic Deluge (150 mm/hr)</option>';
+        }
+
+        const fm = info.forecast_meta || {};
+        document.getElementById('telemetry-source').innerText = fm.source || info.name;
+        document.getElementById('stat-peak').innerText = (fm.peak_depth_m || 0).toFixed(2) + ' m';
+        document.getElementById('stat-area').innerText = Math.round(fm.inundated_area_ha || 0) + ' ha';
+        if (fm.rainfall_values) currentRainfallSeries = fm.rainfall_values;
+        updateTimeSliderMeta(fm.time_steps || currentRainfallSeries.length, fm.step_minutes || 5);
+
+        terrain3DData = null;
+        await ensureTerrain3DData();
+        await loadRoadRisk();
+        await loadFacilities();
+        await loadIsochrones();
+        update2DFloodOverlay();
+        drawHydrographChart();
+
+        const isFine = info.cell_size_m < 10;
+        if (map) {
+          map.flyTo([info.center_lat, info.center_lon], isFine ? 16 : 14, { duration: 1.2 });
+        }
+        if (is3DInitialized && gisMap) {
+          update3DGISLayers();
+          gisMap.flyTo({ center: STUDY_CENTER, zoom: isFine ? 15.5 : 13.5, pitch: 60, duration: 1400 });
+        }
+        if (isCesiumInitialized && cesiumViewer) {
+          await updateCesiumFlood();
+          updateCesiumRoads();
+          if (currentFacilitiesFeatures.length) updateCesiumFacilities(currentFacilitiesFeatures);
+          cesiumCamera('flyover');
+        }
+      } catch (err) {
+        alert('City switch failed: ' + err);
+      } finally {
+        sel.disabled = false;
+      }
+    }
+
+    function setCesiumTime(mode) {
+      if (!cesiumViewer) return;
+      const now = Cesium.JulianDate.now();
+      const offsets = { day: 6, golden: 11, night: 20 }; // hours UTC offset for TVM
+      const offset = (offsets[mode] - 5.5 + 24) % 24; // convert to UTC
+      const date = Cesium.JulianDate.addHours(Cesium.JulianDate.fromDate(new Date(new Date().setHours(offset, 0, 0, 0))), 0, new Cesium.JulianDate());
+      cesiumViewer.clock.currentTime = date;
+      cesiumViewer.scene.globe.enableLighting = true;
+    }
 
     // ==========================================
-    // 3D CONTROLS
+    // SLIDERS & CONTROLS
     // ==========================================
     document.getElementById('exag-slider').addEventListener('input', e => {
       const v = parseFloat(e.target.value);
-      document.getElementById('exag-val').innerText = `${v.toFixed(1)}x`;
+      document.getElementById('exag-val').innerText = v.toFixed(1) + 'x';
       if (gisMap && is3DInitialized) {
-        try { gisMap.setTerrain({ source: 'dem-terrain', exaggeration: v }); } catch(err) {}
+        try { gisMap.setTerrain({ source: 'dem-terrain', exaggeration: v }); } catch (err) { }
       }
     });
-
     document.getElementById('water-opac-slider').addEventListener('input', e => {
       const v = parseFloat(e.target.value);
-      document.getElementById('water-opac-val').innerText = `${Math.round(v * 100)}%`;
+      document.getElementById('water-opac-val').innerText = Math.round(v * 100) + '%';
       if (gisMap && is3DInitialized && gisMap.getLayer('flood-extrusion')) {
         gisMap.setPaintProperty('flood-extrusion', 'fill-extrusion-opacity', v);
       }
     });
-
     document.getElementById('water-height-slider').addEventListener('input', e => {
-      const v = parseInt(e.target.value);
-      document.getElementById('water-height-val').innerText = `${v}x`;
+      document.getElementById('water-height-val').innerText = parseInt(e.target.value) + 'x';
       if (is3DInitialized) update3DGISLayers();
     });
-
-    // Base layer buttons
-    document.getElementById('btn-layer-sat').addEventListener('click', () => switchBaseLayer('sat'));
-    document.getElementById('btn-layer-street').addEventListener('click', () => switchBaseLayer('street'));
-    document.getElementById('btn-layer-topo').addEventListener('click', () => switchBaseLayer('topo'));
-
-    // Water mode
-    document.getElementById('btn-water-real').addEventListener('click', () => {
-      waterVisualMode = 'realistic';
-      document.getElementById('btn-water-real').className = 'btn-primary';
-      document.getElementById('btn-water-hazard').className = 'btn-secondary';
-      if (is3DInitialized) update3DGISLayers();
+    document.getElementById('cesium-height-slider').addEventListener('input', e => {
+      document.getElementById('cesium-height-val').innerText = Math.round(parseFloat(e.target.value) * 100) + ' cm';
+      if (isCesiumInitialized) updateCesiumFlood();
     });
-    document.getElementById('btn-water-hazard').addEventListener('click', () => {
-      waterVisualMode = 'hazard';
-      document.getElementById('btn-water-hazard').className = 'btn-primary';
-      document.getElementById('btn-water-real').className = 'btn-secondary';
-      if (is3DInitialized) update3DGISLayers();
-    });
-
-    // Camera presets (MapLibre flyTo/easeTo)
-    document.getElementById('btn-cam-flyover').addEventListener('click', () => {
-      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20, duration: 1200 });
-    });
-    document.getElementById('btn-cam-topdown').addEventListener('click', () => {
-      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 14, pitch: 0, bearing: 0, duration: 1200 });
-    });
-    document.getElementById('btn-cam-horizon').addEventListener('click', () => {
-      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13, pitch: 75, bearing: 15, duration: 1200 });
-    });
-    document.getElementById('btn-reset-cam').addEventListener('click', () => {
-      if (gisMap) gisMap.easeTo({ center: STUDY_CENTER, zoom: 13.5, pitch: 60, bearing: -20, duration: 1000 });
-    });
-
-    // ==========================================
-    // CLICK-TO-ROUTE (2D)
-    // ==========================================
-    document.getElementById('btn-route-tool').addEventListener('click', () => {
-      routeClickMode = !routeClickMode;
-      routePoints = [];
-      const btn = document.getElementById('btn-route-tool');
-      btn.innerText = routeClickMode ? '🔴 Click 2 Points on Map...' : 'Enable Click-to-Route';
-      btn.className = routeClickMode ? 'btn-active btn-primary' : 'btn-primary';
-      if (!routeClickMode) routeLayer.clearLayers();
-    });
-
-    map.on('click', async (e) => {
-      if (!routeClickMode) return;
-      routePoints.push([e.lngLat.lng, e.lngLat.lat]);
-      L.circleMarker([e.lngLat.lat, e.lngLat.lng], { radius: 7, fillColor: '#38bdf8', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(routeLayer);
-      if (routePoints.length === 2) {
-        routeClickMode = false;
-        document.getElementById('btn-route-tool').innerText = 'Enable Click-to-Route';
-        document.getElementById('btn-route-tool').className = 'btn-primary';
-        const [a, b] = routePoints;
-        try {
-          const r = await fetch(`/api/route?origin_lon=${a[0]}&origin_lat=${a[1]}&dest_lon=${b[0]}&dest_lat=${b[1]}&vehicle_class=${document.getElementById('vehicle-select').value}&time_step=${timeSlider.value}`);
-          const d = await r.json();
-          if (d.path) {
-            routeLayer.addData({ type: 'Feature', geometry: d.path, properties: {} });
-            routeLayer.setStyle({ color: '#a855f7', weight: 4, opacity: 1 });
-            document.getElementById('route-time').innerText = d.travel_time_min ? `${d.travel_time_min.toFixed(1)} min` : 'N/A';
-            document.getElementById('route-dist').innerText = d.distance_km ? `${d.distance_km.toFixed(2)} km` : 'N/A';
-            document.getElementById('route-info').style.display = 'block';
-          }
-        } catch (err) { alert("Route compute failed: " + err); }
-        routePoints = [];
+    document.getElementById('cesium-opac-slider').addEventListener('input', e => {
+      const opac = parseFloat(e.target.value);
+      document.getElementById('cesium-opac-val').innerText = Math.round(opac * 100) + '%';
+      if (cesiumWaterPrimitive && cesiumWaterPrimitive.appearance && cesiumWaterPrimitive.appearance.material) {
+        const u = cesiumWaterPrimitive.appearance.material.uniforms;
+        if (u.baseWaterColor) u.baseWaterColor.alpha = opac;
+        if (u.blendColor) u.blendColor.alpha = opac;
+      }
+      if (cesiumFloodImageryLayer) {
+        cesiumFloodImageryLayer.alpha = cesiumWaterMode === 'realistic' ? opac * 0.35 : opac;
+      } else if (isCesiumInitialized) {
+        updateCesiumFlood();
       }
     });
 
-    // ==========================================
-    // PLANNING SANDBOX
-    // ==========================================
-    document.getElementById('btn-plan-drain').addEventListener('click', async () => {
-      const btn = document.getElementById('btn-plan-drain');
-      btn.innerText = 'Evaluating...';
-      try {
-        const resp = await fetch('/api/planning/edit', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ intervention_type: 'drain', bounds: [76.940, 8.495, 76.955, 8.510], magnitude_m: 2.0 })
-        });
-        const d = await resp.json();
-        document.getElementById('diff-area').innerText = d.spared_area_ha;
-        document.getElementById('diff-pct').innerText = d.percent_area_reduction;
-        document.getElementById('diff-depth').innerText = d.max_reduction_m;
-        document.getElementById('plan-diff-card').style.display = 'block';
-      } finally { btn.innerText = 'Excavate Retention Pond (-2.0m)'; }
+    // Time Slider
+    document.getElementById('time-slider').addEventListener('input', e => {
+      document.getElementById('time-display').innerText = formatStepLong(parseInt(e.target.value));
+      loadRoadRisk(); loadFacilities();
+      update2DFloodOverlay();
+      drawHydrographChart();
+      if (is3DInitialized) update3DGISLayers();
+      if (isCesiumInitialized) { updateCesiumFlood(); updateCesiumRoads(); }
     });
 
-    document.getElementById('btn-plan-barrier').addEventListener('click', async () => {
-      const btn = document.getElementById('btn-plan-barrier');
-      btn.innerText = 'Evaluating...';
-      try {
-        const resp = await fetch('/api/planning/edit', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ intervention_type: 'barrier', line: [[76.935, 8.490],[76.945, 8.515]], magnitude_m: 1.5 })
-        });
-        const d = await resp.json();
-        document.getElementById('diff-area').innerText = d.spared_area_ha;
-        document.getElementById('diff-pct').innerText = d.percent_area_reduction;
-        document.getElementById('diff-depth').innerText = d.max_reduction_m;
-        document.getElementById('plan-diff-card').style.display = 'block';
-      } finally { btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)'; }
+    // Play/Pause
+    document.getElementById('btn-play-sim').addEventListener('click', () => {
+      isPlayingSimulation = !isPlayingSimulation;
+      const btn = document.getElementById('btn-play-sim');
+      if (isPlayingSimulation) {
+        btn.innerText = '⏸ Pause'; btn.classList.add('btn-active');
+        simInterval = setInterval(() => {
+          const slider = document.getElementById('time-slider');
+          const nSteps = (terrain3DData && terrain3DData.time_steps) ? terrain3DData.time_steps : 12;
+          slider.value = (parseInt(slider.value) + 1) % nSteps;
+          document.getElementById('time-display').innerText = formatStepLong(parseInt(slider.value));
+          loadRoadRisk(); loadFacilities();
+          update2DFloodOverlay();
+          drawHydrographChart();
+          if (is3DInitialized) update3DGISLayers();
+          if (isCesiumInitialized) { updateCesiumFlood(); updateCesiumRoads(); }
+        }, 1500);
+      } else {
+        btn.innerText = '▶ Play Simulation'; btn.classList.remove('btn-active');
+        clearInterval(simInterval);
+      }
     });
 
-    // ==========================================
-    // OPERATIONAL MODE TABS
-    // ==========================================
-    document.getElementById('btn-tab-realtime').addEventListener('click', () => {
-      document.getElementById('btn-tab-realtime').classList.replace('btn-secondary', 'btn-primary');
-      document.getElementById('btn-tab-sim').classList.replace('btn-primary', 'btn-secondary');
-      document.getElementById('panel-realtime').style.display = 'flex';
-      document.getElementById('panel-simulation').style.display = 'none';
-    });
-    document.getElementById('btn-tab-sim').addEventListener('click', () => {
-      document.getElementById('btn-tab-sim').classList.replace('btn-secondary', 'btn-primary');
-      document.getElementById('btn-tab-realtime').classList.replace('btn-primary', 'btn-secondary');
-      document.getElementById('panel-simulation').style.display = 'flex';
-      document.getElementById('panel-realtime').style.display = 'none';
-    });
+    // Operational Mode
+    function setOpMode(mode) {
+      document.getElementById('btn-tab-realtime').className = mode === 'realtime' ? 'btn-primary' : 'btn-secondary';
+      document.getElementById('btn-tab-sim').className = mode === 'sim' ? 'btn-primary' : 'btn-secondary';
+      document.getElementById('panel-realtime').style.display = mode === 'realtime' ? 'flex' : 'none';
+      document.getElementById('panel-simulation').style.display = mode === 'sim' ? 'flex' : 'none';
+    }
 
-    // Run Real-Time Nowcast
+    // Run Real-Time Forecast
     document.getElementById('btn-run-realtime').addEventListener('click', async () => {
       const btn = document.getElementById('btn-run-realtime');
-      btn.innerText = '⚡ Fetching Live Weather & Computing...';
+      btn.innerText = '⚡ Fetching...';
       try {
-        const resp = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'realtime' }) });
-        const d = await resp.json();
-        document.getElementById('telemetry-source').innerText = d.source || 'Open-Meteo Real-Time Nowcast';
-        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m||0).toFixed(2)} m`;
-        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha||0)} ha`;
-        timeSlider.max = (d.time_steps||6) - 1;
-        await loadRoadRisk();
-        await loadFacilities();
-        if (is3DInitialized) { terrain3DData = null; await init3DDigitalTwin(true); }
-      } catch (err) { alert("Real-time forecast error: " + err); }
+        const r = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'realtime' }) });
+        if (!r.ok) throw new Error(await r.text());
+        const d = await r.json();
+        document.getElementById('telemetry-source').innerText = d.source || 'Open-Meteo Nowcast';
+        document.getElementById('stat-peak').innerText = (d.peak_depth_m || 0).toFixed(2) + ' m';
+        document.getElementById('stat-area').innerText = Math.round(d.inundated_area_ha || 0) + ' ha';
+        if (d.rainfall_values) currentRainfallSeries = d.rainfall_values;
+        updateTimeSliderMeta(d.time_steps || 12, d.step_minutes || 5);
+        terrain3DData = null;
+        await ensureTerrain3DData();
+        await loadRoadRisk(); await loadFacilities();
+        update2DFloodOverlay(); drawHydrographChart();
+        if (is3DInitialized) { is3DInitialized = false; init3DGISMap(); }
+        if (isCesiumInitialized) { await updateCesiumFlood(); updateCesiumRoads(); }
+      } catch (e) { alert('Error: ' + e); }
       finally { btn.innerText = '⚡ Fetch Live Weather & Predict'; }
     });
 
@@ -1003,27 +1922,88 @@
     document.getElementById('btn-run-simulation').addEventListener('click', async () => {
       const preset = document.getElementById('sim-scenario-select').value;
       const btn = document.getElementById('btn-run-simulation');
-      btn.innerText = '🚀 Simulating Hydrodynamic Rollout...';
+      btn.innerText = '🚀 Simulating...';
       try {
-        const resp = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'simulation', scenario_preset: preset }) });
-        const d = await resp.json();
-        document.getElementById('telemetry-source').innerText = d.source || 'Scenario Simulation';
-        document.getElementById('stat-peak').innerText = `${(d.peak_depth_m||0).toFixed(2)} m`;
-        document.getElementById('stat-area').innerText = `${Math.round(d.inundated_area_ha||0)} ha`;
-        timeSlider.max = (d.time_steps||6) - 1;
-        await loadRoadRisk();
-        await loadFacilities();
-        if (is3DInitialized) { terrain3DData = null; await init3DDigitalTwin(true); }
-      } catch (err) { alert("Simulation error: " + err); }
+        const r = await fetch('/api/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'simulation', scenario_preset: preset }) });
+        if (!r.ok) throw new Error(await r.text());
+        const d = await r.json();
+        document.getElementById('telemetry-source').innerText = d.source || preset;
+        document.getElementById('stat-peak').innerText = (d.peak_depth_m || 0).toFixed(2) + ' m';
+        document.getElementById('stat-area').innerText = Math.round(d.inundated_area_ha || 0) + ' ha';
+        if (d.rainfall_values) currentRainfallSeries = d.rainfall_values;
+        updateTimeSliderMeta(d.time_steps || 12, d.step_minutes || 5);
+        terrain3DData = null;
+        await ensureTerrain3DData();
+        await loadRoadRisk(); await loadFacilities();
+        update2DFloodOverlay(); drawHydrographChart();
+        if (is3DInitialized) { is3DInitialized = false; init3DGISMap(); }
+        if (isCesiumInitialized) { await updateCesiumFlood(); updateCesiumRoads(); }
+      } catch (e) { alert('Error: ' + e); }
       finally { btn.innerText = '🚀 Run Flood Simulation'; }
     });
+
+    // Click-to-Route (2D)
+    document.getElementById('btn-route-tool').addEventListener('click', () => {
+      routeClickMode = !routeClickMode; routePoints = [];
+      const btn = document.getElementById('btn-route-tool');
+      btn.innerText = routeClickMode ? '🔴 Click 2 Points on Map...' : 'Enable Click-to-Route';
+      btn.className = routeClickMode ? 'btn-active btn-primary' : 'btn-primary';
+      if (!routeClickMode) routeLayer.clearLayers();
+    });
+    if (map) {
+      map.on('click', async e => {
+        if (!routeClickMode) return;
+        routePoints.push([e.latlng.lng, e.latlng.lat]);
+        L.circleMarker([e.latlng.lat, e.latlng.lng], { radius: 7, fillColor: '#38bdf8', color: '#fff', weight: 2, fillOpacity: 1 }).addTo(routeLayer);
+        if (routePoints.length === 2) {
+          routeClickMode = false;
+          document.getElementById('btn-route-tool').innerText = 'Enable Click-to-Route';
+          document.getElementById('btn-route-tool').className = 'btn-primary';
+          const [a, b] = routePoints;
+          try {
+            const r = await fetch('/api/route?origin_lon=' + a[0] + '&origin_lat=' + a[1] + '&dest_lon=' + b[0] + '&dest_lat=' + b[1] + '&vehicle_class=' + document.getElementById('vehicle-select').value + '&time_step=' + document.getElementById('time-slider').value);
+            const d = await r.json();
+            if (d.path) { routeLayer.addData({ type: 'Feature', geometry: d.path, properties: {} }); routeLayer.setStyle({ color: '#a855f7', weight: 4 }); document.getElementById('route-time').innerText = d.travel_time_min ? (d.travel_time_min.toFixed(1) + ' min') : 'N/A'; document.getElementById('route-dist').innerText = d.distance_km ? (d.distance_km.toFixed(2) + ' km') : 'N/A'; document.getElementById('route-info').style.display = 'block'; }
+          } catch (err) { alert('Route error: ' + err); }
+          routePoints = [];
+        }
+      });
+    }
+
+    // Planning Sandbox
+    document.getElementById('btn-plan-drain').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-plan-drain'); btn.innerText = 'Evaluating...';
+      try { const r = await fetch('/api/planning/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ intervention_type: 'drain', bounds: [76.940, 8.495, 76.955, 8.510], magnitude_m: 2.0 }) }); const d = await r.json(); document.getElementById('diff-area').innerText = d.spared_area_ha; document.getElementById('diff-pct').innerText = d.percent_area_reduction; document.getElementById('diff-depth').innerText = d.max_reduction_m; document.getElementById('plan-diff-card').style.display = 'block'; } finally { btn.innerText = 'Excavate Retention Pond (-2.0m)'; }
+    });
+    document.getElementById('btn-plan-barrier').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-plan-barrier'); btn.innerText = 'Evaluating...';
+      try { const r = await fetch('/api/planning/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ intervention_type: 'barrier', line: [[76.935, 8.490], [76.945, 8.515]], magnitude_m: 1.5 }) }); const d = await r.json(); document.getElementById('diff-area').innerText = d.spared_area_ha; document.getElementById('diff-pct').innerText = d.percent_area_reduction; document.getElementById('diff-depth').innerText = d.max_reduction_m; document.getElementById('plan-diff-card').style.display = 'block'; } finally { btn.innerText = 'Construct Perimeter Flood Wall (+1.5m)'; }
+    });
+
+    // Vehicle selector
+    document.getElementById('vehicle-select').addEventListener('change', () => { loadRoadRisk(); if (is3DInitialized) update3DGISLayers(); if (isCesiumInitialized) { updateCesiumRoads(); } });
 
     // ==========================================
     // INITIAL LOAD
     // ==========================================
+    async function ensureTerrain3DData() {
+      if (terrain3DData) return terrain3DData;
+      try {
+        const r = await fetch('/api/terrain/3d');
+        if (r.ok) terrain3DData = await r.json();
+      } catch (e) { console.warn('terrain/3d load:', e); }
+      return terrain3DData;
+    }
+
+    ensureTerrain3DData().then(td => {
+      if (td && td.time_steps) updateTimeSliderMeta(td.time_steps, td.step_minutes || 5);
+      update2DFloodOverlay();
+      drawHydrographChart();
+    });
     loadRoadRisk();
     loadFacilities();
     loadIsochrones();
   </script>
 </body>
+
 </html>
